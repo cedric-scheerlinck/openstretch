@@ -132,9 +132,9 @@ $("app").onclick = (e) => {
   const was = popped();
   if (was) {
     if (!e.target.closest(".pop,#pick")) menu();
-    if (!e.target.closest("button")) return;
+    if (!e.target.closest("button,a")) return;
   }
-  if (!e.target.closest("button") && !String(getSelection())) press();
+  if (!e.target.closest("button,a") && !String(getSelection())) press();
   // After a mouse click the keys go back to the page; with the keyboard, focus stays on the button.
   if (e.detail && e.target.closest("#parts,#first,#reset")) deck.focus({ preventScroll: true });
 };
@@ -282,21 +282,6 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => {
   if (e.key === " " && !popped() && !panel()) e.preventDefault();
 });
-// On a computer, show the guide at phone size.
-const phone = (on) => {
-  document.body.classList.toggle("phone", on);
-  $("phone").textContent = on ? "Computer view" : "Phone view";
-  try {
-    localStorage.phone = on ? 1 : "";
-  } catch {}
-};
-$("phone").onclick = () => {
-  phone(!document.body.classList.contains("phone"));
-  deck.focus({ preventScroll: true });
-};
-try {
-  if (localStorage.phone) phone(true);
-} catch {}
 const fromHash = () => S.findIndex((s) => "#" + s.id === location.hash);
 addEventListener("hashchange", () => {
   const i = fromHash();

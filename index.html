@@ -49,6 +49,14 @@
           ><button id="get" aria-label="Get the app" title="Get the app" hidden>
             <svg viewBox="0 0 24 24"><path d="M12 3.500v12M7 11l5 5 5-5M3.500 15.500v5h17v-5" /></svg>
           </button>
+          <a id="code" href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 8v8M18 9c0 4-3 5-6 5s-6 .500-6 2" />
+              <circle cx="6" cy="5.500" r="2.500" />
+              <circle cx="6" cy="18.500" r="2.500" />
+              <circle cx="18" cy="6.500" r="2.500" /></svg
+            >GitHub</a
+          >
         </div>
         <div id="chimes" class="pop" role="group" aria-label="Chime at the end of a hold" hidden></div>
       </header>
@@ -64,16 +72,6 @@
         </div>
       </footer>
       <div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
-    </div>
-    <div id="corner">
-      <a id="code" href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 8v8M18 9c0 4-3 5-6 5s-6 .500-6 2" />
-          <circle cx="6" cy="5.500" r="2.500" />
-          <circle cx="6" cy="18.500" r="2.500" />
-          <circle cx="18" cy="6.500" r="2.500" /></svg
-        >GitHub</a
-      ><button id="phone">Phone view</button>
     </div>
     <dialog id="menu" aria-label="Choose stretches">
       <header>
@@ -96,10 +94,10 @@
           </li>
           <li>Tap <b>Add to Home Screen</b>.</li>
         </ol>
-        <!-- Shown instead of the steps inside other apps, like Instagram. Apple doesn't promise that the link works, so the address is there too. -->
+        <!-- Shown instead of the steps inside other apps, like Instagram. Apple doesn't promise that the link works, so there is a way without it. -->
         <div id="safari" hidden>
           <a href="x-safari-https://www.cedricscheerlinck.com/openstretch/">Open in Safari</a>
-          Or copy this into Safari:<br /><b>www.cedricscheerlinck.com<wbr />/openstretch</b>
+          If nothing happens, use the app's <b>•••</b> menu to open it in your browser.
         </div>
         <a href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener"
           >Open source on GitHub</a
