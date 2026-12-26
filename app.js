@@ -1,10 +1,9 @@
-// What the timer counts for one stretch. "30": hold for 30 seconds. "5 x3": hold 5 seconds, 3 times. "10 loops": 10 rounds of the drawing.
+// What the timer counts for one stretch. "30": hold for 30 seconds. "30 moving": keep moving slowly for 30 seconds. "15 x2": hold 15 seconds, twice.
 // "each side" does it all twice, with the drawing using the other leg or arm the second time.
 const LET_GO = 3,
-  SWITCH = 3,
-  ROUND = LOOP.reduce((a, b) => a + b);
+  SWITCH = 3;
 const planOf = (time) => {
-  const [, n, loops, x] = time.match(/^(\d+)( loops)?(?: x(\d+))?/),
+  const [, n, moving, x] = time.match(/^(\d+)( moving)?(?: x(\d+))?/),
     two = time.endsWith("each side"),
     reps = +x || 1,
     plan = [];
@@ -12,9 +11,7 @@ const planOf = (time) => {
     if (side) plan.push({ kind: "switch", secs: SWITCH, side });
     for (let r = 1; r <= reps; r++) {
       if (r > 1) plan.push({ kind: "relax", secs: LET_GO, side, r, reps });
-      plan.push(
-        loops ? { kind: "move", secs: n * ROUND, side, two, reps: +n } : { kind: "hold", secs: +n, side, two, r, reps },
-      );
+      plan.push({ kind: moving ? "move" : "hold", secs: +n, side, two, r, reps });
     }
   }
   return plan;
@@ -440,12 +437,7 @@ const draw = () => {
     lead = x.kind === "ready";
   $("foot").dataset.kind = over || fresh ? "idle" : x.kind;
   const side = x.two ? (x.side ? "Other side" : "First side") : "",
-    rep =
-      x.kind === "move"
-        ? `${Math.min(x.reps, 1 + Math.floor((x.secs - left) / ROUND + 1e-6))} of ${x.reps}`
-        : x.reps > 1
-          ? `${x.r} of ${x.reps}`
-          : "";
+    rep = x.reps > 1 ? `${x.r} of ${x.reps}` : "";
   put($("num"), over ? "" : String(Math.ceil((fresh ? first.secs : left) - 1e-6)));
   put(
     $("say"),
@@ -487,11 +479,6 @@ function load(i, auto) {
   awake();
   draw();
 }
-const enter = () => {
-  const x = steps[k];
-  left += x.secs;
-  if (x.kind === "move" && !still()) clock = 0;
-};
 const finish = () => {
   if (loaded < S.length - 1) {
     go(loaded + 1, false, true);
@@ -506,7 +493,7 @@ const count = (dt) => {
   left -= dt;
   if (left <= 0) {
     if (sound && ["hold", "move"].includes(steps[k].kind)) ring();
-    if (++k < steps.length) enter();
+    if (++k < steps.length) left += steps[k].secs;
     else {
       k--;
       finish();

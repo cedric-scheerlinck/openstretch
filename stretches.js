@@ -1,7 +1,8 @@
 // Every stretch, in viewing order. Add, remove, reorder or reword them here.
 //
-// part: the section it is listed under. The floor stretches come first and the standing ones after, so people get up only once. time: "30" holds for 30 seconds, "5 x3" holds 5 seconds 3 times, "10 loops" is 10 rounds
-// of the drawing, and "each side" after any of them does it on both sides. Keep it in step with the sentence in how.
+// part: the section it is listed under. The floor stretches come first and the standing ones after, so people get up only once.
+// time: "30" holds for 30 seconds, "30 moving" keeps moving slowly for 30 seconds, "15 x2" holds 15 seconds twice, and "each side" after any
+// of them does it on both sides. Keep it in step with the sentence in how.
 // place: standing, kneeling, sitting, back or front. The timer allows more time between stretches when it changes.
 //
 // pose: the drawing, on a 900 x 600 stage with the floor at y=497. It moves between a start pose (from) and the full stretch (to, which
@@ -641,8 +642,8 @@ const STRETCHES = [
     id: "cat-cow",
     part: "Back",
     title: "Cat-cow",
-    how: "On hands and knees, round your back up, then let it sag, 10 slow times.",
-    time: "10 loops",
+    how: "On hands and knees, slowly round your back up, then let it sag, for 30 seconds.",
+    time: "30 moving",
     place: "kneeling",
     pose: {
       alt: "Drawn figure on hands and knees, arching and then rounding the back",
@@ -845,8 +846,8 @@ const STRETCHES = [
     id: "standing-backbend",
     part: "Standing",
     title: "Standing backbend",
-    how: "Put your hands on your lower back and ease your hips forward as you lean back, 5 slow times.",
-    time: "5 loops",
+    how: "Put your hands on your lower back and slowly lean back, hips forward, then come up, for 30 seconds.",
+    time: "30 moving",
     place: "standing",
     pose: {
       alt: "Drawn figure standing with hands on the lower back, easing the hips forward and leaning back",
@@ -1139,8 +1140,8 @@ const STRETCHES = [
     id: "neck-turn",
     part: "Neck",
     title: "Neck turn",
-    how: "Keep your shoulders still and look over one for 5 seconds, 3 times each side.",
-    time: "5 x3 each side",
+    how: "Keep your shoulders still and look over one for 20 seconds each side.",
+    time: "20 each side",
     place: "standing",
     pose: {
       alt: "Drawn figure seen from the front, turning the head to look over one shoulder",
@@ -1156,8 +1157,8 @@ const STRETCHES = [
     id: "chin-tuck",
     part: "Neck",
     title: "Chin tuck",
-    how: "Keep your chin level and glide your head straight back for 5 seconds, 3 times.",
-    time: "5 x3",
+    how: "Keep your chin level and slowly glide your head straight back, then let go, for 30 seconds.",
+    time: "30 moving",
     place: "standing",
     pose: {
       alt: "Drawn figure gliding the head straight back with the chin level",
@@ -1172,8 +1173,8 @@ const STRETCHES = [
     id: "look-up",
     part: "Neck",
     title: "Look up",
-    how: "Stand tall and slowly tip your head back to look up for 5 seconds, 3 times.",
-    time: "5 x3",
+    how: "Stand tall and slowly tip your head back to look up, then return, for 20 seconds.",
+    time: "20 moving",
     place: "standing",
     pose: {
       alt: "Drawn figure tipping the head back to look up",
