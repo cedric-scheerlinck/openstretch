@@ -517,8 +517,8 @@ const STRETCHES = [
     id: "press-up",
     part: "Back",
     title: "Lying press-up",
-    how: "Lie face down and press your chest up, hips staying on the floor, for 10 seconds, 5 times.",
-    time: "10 x5",
+    how: "Lie face down and press your chest up, hips staying on the floor, for 15 seconds, twice.",
+    time: "15 x2",
     place: "front",
     pose: {
       alt: "Drawn figure lying face down, pressing the chest up while the hips stay on the floor",
