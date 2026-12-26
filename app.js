@@ -727,7 +727,9 @@ const apple = "standalone" in navigator && navigator.maxTouchPoints > 1,
   added = navigator.standalone || matchMedia("(display-mode:standalone)").matches;
 let install;
 $("get").hidden = !apple || added;
-if (!/Safari/.test(navigator.userAgent)) $("steps").textContent = "Open this page in Safari first."; // inside another app
+const inApp = !/Safari/.test(navigator.userAgent); // the browser inside another app
+$("steps").hidden = inApp;
+$("safari").hidden = !inApp;
 addEventListener("beforeinstallprompt", (e) => {
   if (!finger.matches) return;
   e.preventDefault();

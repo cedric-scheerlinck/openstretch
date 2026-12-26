@@ -323,7 +323,7 @@ dialog::backdrop {
   margin: auto auto 12px;
   border-radius: 28px;
 }
-#how div {
+#how > div {
   padding: 22px;
 }
 #how p {
@@ -340,6 +340,21 @@ dialog::backdrop {
 }
 #how li b {
   font-size: inherit;
+}
+#safari b {
+  font-size: 16px;
+  -webkit-user-select: all;
+  user-select: all;
+}
+#how #safari a {
+  margin: 0 0 12px;
+  border-radius: 99px;
+  background: var(--mat);
+  color: var(--on);
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
 }
 #how a {
   display: block;
