@@ -481,6 +481,22 @@ const press = () => {
   draw();
 };
 $("play").onclick = press;
+// Back to the start of this stretch. A running timer goes on from there, a paused one waits.
+const reset = () => {
+  over = false;
+  k = running ? Math.min(k, 1) : 0;
+  left = steps[k].secs;
+  clock = 0;
+  rest(loaded);
+  draw();
+};
+$("reset").onclick = reset;
+$("first").onclick = () => {
+  running = false;
+  go(0, true);
+  load(0);
+  reset();
+};
 const setSound = (on) => {
   sound = on;
   keep("sound", on ? "on" : "off");

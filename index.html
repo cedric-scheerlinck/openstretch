@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <div id="edge"></div>
     <div id="app">
       <header id="top">
         <button id="part" aria-haspopup="true" aria-expanded="false">
@@ -60,6 +61,13 @@
         <div id="bar">
           <div id="num" aria-hidden="true"></div>
           <div><b id="say" aria-live="polite"></b><span id="sub"></span></div>
+          <div id="back">
+            <button id="first" aria-label="Back to top" title="Back to top">
+              <svg viewBox="0 0 24 24"><path d="M5 4h14M12 20.500V9M6.500 14.500L12 9l5.500 5.500" /></svg></button
+            ><button id="reset" aria-label="Reset the timer" title="Reset the timer">
+              <svg viewBox="0 0 24 24"><path d="M4.500 4v5h5M4.900 9A8 8 0 1 1 4 13" /></svg>
+            </button>
+          </div>
           <button id="play"></button><i id="left"></i>
         </div>
       </footer>

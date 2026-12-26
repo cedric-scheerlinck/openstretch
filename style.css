@@ -33,6 +33,19 @@ body {
   height: 100dvh;
   overflow: hidden;
 }
+/* On the home screen, iOS blurs the top of the page unless something solid is fixed there. */
+#edge {
+  position: fixed;
+  z-index: 4;
+  inset: 0 0 auto;
+  background: var(--bg);
+  pointer-events: none;
+}
+@media (display-mode: standalone) and (hover: none) {
+  #edge {
+    height: 12px;
+  }
+}
 /* #app is the screen. Sizes and breakpoints below follow #app, not the window, so phone view gets the true phone layout. */
 #app {
   container-type: size;
@@ -178,10 +191,10 @@ footer {
 #bar {
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 16px;
-  padding: 6px 20px;
+  padding: 6px 8px 6px 20px;
   background: var(--b);
   color: var(--f);
   transition:
@@ -353,20 +366,25 @@ dialog header div button {
   transform-origin: 0 0;
   transform: scaleX(0);
 }
-#tools {
+#tools,
+#back {
   display: flex;
 }
-#tools button {
+#tools button,
+#back button {
   display: grid;
   place-items: center;
   width: 44px;
   padding: 0;
+}
+#tools button {
   color: var(--soft);
 }
 #tools button:hover {
   color: var(--ink);
 }
-#top svg {
+#top svg,
+#back svg {
   width: 26px;
   height: 26px;
   fill: none;
@@ -446,6 +464,9 @@ dialog header div button {
   }
   .txt {
     padding: 20px 20px 16px;
+  }
+  #back {
+    flex-direction: column;
   }
 }
 @container (orientation:landscape) and (max-height:500px) {
