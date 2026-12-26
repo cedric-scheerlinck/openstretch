@@ -133,9 +133,6 @@ button {
   padding: 0 12px;
   color: var(--soft);
 }
-#parts button:hover {
-  color: var(--ink);
-}
 #parts [aria-current="true"] {
   color: var(--mat);
   box-shadow: inset 0 -3px;
@@ -391,9 +388,6 @@ dialog header div button {
 #tools button {
   color: var(--soft);
 }
-#tools button:hover {
-  color: var(--ink);
-}
 #reset {
   align-self: stretch;
   width: 64px;
@@ -442,10 +436,38 @@ dialog header div button {
   border-radius: 10px;
   font-size: 17px;
 }
-.pop button:hover {
-  background: var(--line);
+/* Buttons light up under a mouse and while pressed, then let go. Only the ones with something open stay lit. A phone would keep :hover on after a tap. */
+#tools button,
+#reset {
+  border-radius: 12px;
 }
-.pop [aria-pressed="true"] {
+#top button,
+#reset {
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+@media (hover: hover) {
+  #top button:hover {
+    color: var(--ink);
+  }
+  .pop button:hover {
+    background: var(--line);
+  }
+}
+#top button:active,
+#reset:active,
+#pick[aria-expanded="true"],
+body:has(#menu[open]) #choose {
+  color: var(--ink);
+  background: var(--line);
+  transition: none;
+}
+#reset:active {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+#top .pop [aria-pressed="true"] {
   background: var(--mat);
   color: var(--on);
   font-weight: 600;
