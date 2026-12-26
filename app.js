@@ -56,8 +56,7 @@ const show = (i) => {
   if (i === cur) return;
   cur = i;
   clock = 0;
-  $("part").firstElementChild.textContent = S[i].part;
-  $("part").setAttribute("aria-label", `Body part: ${S[i].part}`);
+  $("part").textContent = S[i].part;
   for (const b of $("parts").children) b.setAttribute("aria-current", b.textContent === S[i].part);
   try {
     history.replaceState(null, "", "#" + S[i].id);
@@ -126,7 +125,7 @@ const finger = matchMedia("(pointer:coarse)"),
 $("app").onclick = (e) => {
   const was = popped();
   if (was) {
-    if (!e.target.closest(".pop,#pick,#part")) menu();
+    if (!e.target.closest(".pop,#pick")) menu();
     if (!e.target.closest("button")) return;
   }
   if (!e.target.closest("button") && !String(getSelection())) press();
@@ -243,7 +242,7 @@ addEventListener("keydown", (e) => {
   if (was) {
     if (e.key === "Escape") {
       menu();
-      $(MENUS[was]).focus();
+      $("pick").focus();
     }
     return;
   }
@@ -567,24 +566,16 @@ const setChime = (c) => {
   chime = c;
   for (const b of $("chimes").querySelectorAll("button")) b.setAttribute("aria-pressed", b.textContent === c);
 };
-// The two small menus in the top row, each with the button that opens it. Only one is open at a time; menu() closes both.
-const MENUS = { chimes: "pick", parts: "part" },
-  popped = () => Object.keys(MENUS).find((m) => !$(m).hidden);
-function menu(open) {
-  for (const m in MENUS) {
-    $(m).hidden = m !== open;
-    $(MENUS[m]).setAttribute("aria-expanded", m === open);
-  }
+// The chime menu.
+const popped = () => !$("chimes").hidden;
+function menu(open = false) {
+  $("chimes").hidden = !open;
+  $("pick").setAttribute("aria-expanded", open);
 }
-for (const m in MENUS) $(MENUS[m]).onclick = () => menu(popped() === m ? "" : m);
+$("pick").onclick = () => menu(!popped());
 $("parts").onclick = (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  menu();
-  go(
-    S.findIndex((s) => s.part === b.textContent),
-    true,
-  );
+  const i = S.findIndex((s) => s.part === e.target.textContent);
+  if (i >= 0) go(i, true);
 };
 $("chimes").insertAdjacentHTML(
   "afterbegin",
