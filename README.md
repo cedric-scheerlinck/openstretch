@@ -4,7 +4,7 @@ Guided stretching, hands-free. No ads, no sign-up, works offline.
 
 **Open it: https://cedric-scheerlinck.github.io/openstretch/**
 
-Tap to start. The timer runs through every stretch and moves on by itself. Swipe up to skip or sideways to change body part, then tap to go on from there.
+Tap to start. The timer runs through every stretch and moves on by itself. Swipe up to skip or sideways to change section, then tap to go on from there.
 
 ## Put it on your phone
 

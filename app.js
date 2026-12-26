@@ -138,7 +138,7 @@ $("app").onclick = (e) => {
   // After a mouse click the keys go back to the page; with the keyboard, focus stays on the button.
   if (e.detail && e.target.closest("#parts,#first,#reset")) deck.focus({ preventScroll: true });
 };
-// Sideways, by swipe or trackpad, the page moves with the finger and the first stretch of the next or previous body part comes in beside it.
+// Sideways, by swipe or trackpad, the page moves with the finger and the first stretch of the next or previous section comes in beside it.
 // drag: which way (d), that stretch (j, or -1 past the ends), its picture (el), and whether it has been let go.
 let drag = null;
 const follow = (x) => {
@@ -159,7 +159,7 @@ const shift = (x) => {
   deck.style.transform = x ? `translateX(${x}px)` : "";
   if (drag.el) drag.el.style.transform = `translateX(${x + drag.d * deck.clientWidth}px)`;
 };
-// Let go: carry on to that body part, or spring back.
+// Let go: carry on to that section, or spring back.
 const drop = (on) => {
   const { d, j, el } = drag,
     was = [deck, el].map((x) => x?.style.transform || "none"),
@@ -208,7 +208,7 @@ $("app").addEventListener(
 );
 const lift = (e) => {
   if (from && drag && !drag.done) {
-    const v = e.timeStamp - from.at < 80 ? -drag.d * from.v : 0; // px per ms, toward the next body part
+    const v = e.timeStamp - from.at < 80 ? -drag.d * from.v : 0; // px per ms, toward the next section
     drop(e.type === "touchend" && (v > 0.4 || (v > -0.4 && Math.abs(from.dx) > deck.clientWidth / 3)));
   }
   from = null;
@@ -342,7 +342,7 @@ calm.addEventListener?.("change", () => S.forEach((s, i) => rest(i)));
 // ---- The timer ----
 // Get ready, stretch, switch sides, scroll on, and again to the end.
 const GAP = { same: 3, turn: 4.5, upDown: 6 },
-  isUp = (s) => s.place === "standing" || s.place === "chair"; // seconds to get into place: same position, a new one, and up from or down to the floor
+  isUp = (s) => s.place === "standing"; // seconds to get into place: same position, a new one, and up from or down to the floor
 let sound = true,
   running = false,
   loaded = -1,
@@ -638,7 +638,7 @@ $("undo").onclick = () => {
   build(lately);
   toast();
 };
-// The checklist: ticked ones are shown. A body part's own box ticks or clears all of it.
+// The checklist: ticked ones are shown. A section's own box ticks or clears all of it.
 $("list").innerHTML = [...new Set(ALL.map((s) => s.part))]
   .map(
     (p) =>

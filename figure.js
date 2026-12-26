@@ -21,8 +21,6 @@ const C = {
   hot: "#ff5a36",
   wall: "#c5cff6",
   wallEdge: "#a9b7ee",
-  wood: "#a9b7ee",
-  woodDark: "#8b9ce0",
 };
 // The line that shows what is in front of what, in a deeper shade of each colour. A part's shapes are first drawn a little fatter in that shade,
 // so the arm, leg or head gets one edge all round and none at its own joints.
@@ -417,12 +415,6 @@ const drawFigure = (() => {
       box(C.wallEdge, 450 - w - 14, -900, 14, 1397),
       box(C.wallEdge, 450 + w, -900, 14, 1397),
     ],
-    chair: (x) => [
-      box(C.woodDark, x - 62, 200, 12, 295, 5),
-      box(C.woodDark, x + 50, 200, 12, 295, 5),
-      box(C.wood, x - 62, 205, 124, 46, 10),
-      box(C.wood, x - 70, 352, 140, 17, 7),
-    ],
   };
   return (p, t = 1) => {
     const m = p.mid ?? 450,
@@ -644,7 +636,7 @@ const viewOf = (P) => {
 };
 const poseAt = (P, t) => {
   viewOf(P);
-  return { ...jointsAt(P, t), mid: P.scene?.[0] === "door" || P.scene?.[0] === "chair" ? 450 : P.mid };
+  return { ...jointsAt(P, t), mid: P.scene?.[0] === "door" ? 450 : P.mid };
 };
 // The other side: same person, same way round, using the other leg or arm. Seen from the side, the two sides trade places;
 // seen from the front or from above, the person is mirrored about their own middle.

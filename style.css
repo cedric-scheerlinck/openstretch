@@ -70,7 +70,7 @@ button {
   outline: 3px solid var(--hot);
   outline-offset: -3px;
 }
-/* The top row: the body parts on the left (on a phone, only the current one), and the controls on the right. */
+/* The top row: the sections on the left (on a phone, only the current one), and the controls on the right. */
 #top {
   position: relative;
   z-index: 2;
@@ -89,11 +89,11 @@ button {
 }
 #parts {
   display: none;
-  margin-left: -12px;
+  margin-left: max(-12px, -1.2cqw);
 }
 #parts button {
   height: 51px;
-  padding: 0 12px;
+  padding: 0 min(12px, 1.2cqw);
   color: var(--soft);
 }
 #parts [aria-current="true"] {
@@ -518,13 +518,13 @@ body:has(#how[open]) #get {
     display: flex;
   }
 }
-/* The narrowest phones: six icons still fit. */
-@container (max-width: 359px) {
+/* Narrow phones: six icons still fit. */
+@container (max-width: 389px) {
   #top {
     padding: 0 4px 0 16px;
   }
   #tools button {
-    width: 40px;
+    width: min(40px, 10.9cqw);
   }
 }
 /* Phone layout. */
