@@ -126,12 +126,6 @@ const solve = (() => {
       const i = { ...p[n] },
         o = q[n];
       if (i.lift) o.sh = [o.sh[0], o.sh[1] - i.lift];
-      if (i.open !== undefined) {
-        const y = 2 * i.open - 1,
-          x = 0.45 * Math.sqrt(Math.max(0, 1 - y * y));
-        i.u = i.f = Math.atan2(y, x) / R;
-        i.ul = i.fl = Math.hypot(x, y);
-      }
       if (i.elbow) {
         o.elbow = i.elbow;
         o.hand = q.at(i.h);

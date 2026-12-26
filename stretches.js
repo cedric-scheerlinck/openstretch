@@ -2,7 +2,7 @@
 //
 // part: the section it is listed under. The floor stretches come first and the standing ones after, so people get up only once. time: "30" holds for 30 seconds, "5 x3" holds 5 seconds 3 times, "10 loops" is 10 rounds
 // of the drawing, and "each side" after any of them does it on both sides. Keep it in step with the sentence in how.
-// place: standing, kneeling, sitting, back, side or front. The timer allows more time between stretches when it changes.
+// place: standing, kneeling, sitting, back or front. The timer allows more time between stretches when it changes.
 //
 // pose: the drawing, on a 900 x 600 stage with the floor at y=497. It moves between a start pose (from) and the full stretch (to, which
 // lists only what changes). Angles are in degrees: 0 right, 90 down, 180 left, -90 up.
@@ -511,34 +511,6 @@ const STRETCHES = [
         near: { knee: [506, 414], a: [610, 428], toeTurn: -84 },
         far: { knee: [522, 392], a: [626, 402], toeTurn: -84 },
       },
-    },
-  },
-  {
-    id: "open-book",
-    part: "Back",
-    title: "Open book",
-    how: "Lie on one side, knees bent, and open your top arm behind you 10 slow times each side.",
-    time: "10 loops each side",
-    place: "side",
-    pose: {
-      alt: "Drawn figure seen from above, lying on one side with knees bent, opening the top arm out behind as the chest turns up",
-      view: "front",
-      scene: ["above", 170, 76, 530, 444],
-      order: "far neck legs torso head feel near",
-      legOrder: ["far", "near"],
-      feel: [["torso", 0.84, -30, 16, 11]],
-      push: ["sh", 92, 72, 90],
-      wide: 0.45,
-      from: {
-        hip: [450, 316],
-        back: 180,
-        neck: 180,
-        turn: 1,
-        sw: 0.45,
-        near: { t: -68, s: 14, foot: [-66, 1], open: 0 },
-        far: { t: -64, s: 14, foot: [-66, 1], u: -90, f: -90 },
-      },
-      to: { turn: 0.12, sw: 0.95, near: { open: 1 } },
     },
   },
   {
