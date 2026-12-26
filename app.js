@@ -129,6 +129,8 @@ $("app").onclick = (e) => {
     if (!e.target.closest("button")) return;
   }
   if (!e.target.closest("button") && !String(getSelection())) press();
+  // After a mouse click the keys go back to the page; with the keyboard, focus stays on the button.
+  if (e.detail && e.target.closest("#parts,#first,#reset")) deck.focus({ preventScroll: true });
 };
 // Sideways, by swipe or trackpad, the page moves with the finger and the first stretch of the next or previous body part comes in beside it.
 // drag: which way (d), that stretch (j, or -1 past the ends), its picture (el), and whether it has been let go.
