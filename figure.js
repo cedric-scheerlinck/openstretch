@@ -298,7 +298,7 @@ const drawFigure = (() => {
       path(C.skin, "M-9-3C-9-8-1-8-1-2C-1 3-4 6-7 5C-9 4-9 1-9-3Z", { transform }),
     ];
   };
-  // Head from the front. turn (0..1) brings it round to the profile of the side view; dip (0..1) tips it down. Both outlines have the same number of points, so one flows into the other.
+  // Head from the front, or from behind with rear (all hair). turn (0..1) brings it round to the profile of the side view; dip (0..1) tips it down. Both outlines have the same number of points, so one flows into the other.
   const FACE = [
       [-22, -10],
       [0, -28],
@@ -344,6 +344,7 @@ const drawFigure = (() => {
       [-18.5, -15.5],
       [-22, -8],
     ],
+    NAPE = [...CROWN.slice(0, 7), [20, 14], [13, 19], [5, 21], [-5, 21], [-13, 19], [-20, 14]],
     CROWNSIDE = [
       [-10, 17],
       [-27, 2],
@@ -366,7 +367,7 @@ const drawFigure = (() => {
       transform = `translate(${P(h)}) rotate(${n(p.tilt)}) scale(1.08)`,
       to = (A, B) => A.map((a, i) => mix(a, B[i], r));
     const skin = to(FACE, PROFILE).map(([x, y], i) => [x, y - (i > 7 && i < 11 ? d * 4 : 0)]),
-      hair = to(CROWN, CROWNSIDE).map(([x, y], i) => [x, y + (i > 6 ? d * (i > 11 ? 5 : 11) : 0)]);
+      hair = to(p.rear ? NAPE : CROWN, CROWNSIDE).map(([x, y], i) => [x, y + (i > 6 ? d * (i > 11 ? 5 : 11) : 0)]);
     // The ear on the near side slides across the head; the other one goes behind the face.
     const near = mix([-23, 0], [-5, -2], r),
       far = mix([23, 0], [17, 0], r);
@@ -386,7 +387,7 @@ const drawFigure = (() => {
       }),
       path(C.neck, "M-2-4C-4 3-5 7-4 9C-2 11 3 11 4 9C5 7 3 3 2-4Z", {
         transform: transform + ` translate(${n(r * 22)} ${n(d * 7)})`,
-        opacity: n(Math.max(0, 1 - r * 1.6)),
+        opacity: n(p.rear ? 0 : Math.max(0, 1 - r * 1.6)),
       }),
     ];
   };
@@ -492,7 +493,7 @@ const drawFigure = (() => {
       const parts = {
         neck: () => rim([neck]),
         torso: () => rim([torso]),
-        head: () => rim(p.rear ? headBack(p) : headFront(p)),
+        head: () => rim(p.rear && p.turn === undefined ? headBack(p) : headFront(p)),
         near: () => arm(p.near, 0, 1, flat),
         far: () => arm(p.far, 1, 1, flat),
         farHook: () => hook(p.far, 1, 1),
