@@ -1,6 +1,6 @@
 # OpenStretch
 
-The free stretch app: 50 animated stretches, feet to head, with a hands-free timer. No sign-up, no ads, works offline.
+Guided stretching, hands-free. No ads, no sign-up, works offline.
 
 **Open it: https://cedric-scheerlinck.github.io/openstretch/**
 
