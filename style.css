@@ -132,6 +132,7 @@ button {
   height: 18px;
 }
 #deck {
+  grid-area: 2/1;
   display: flex;
   flex-direction: column;
   overflow: hidden auto;
@@ -145,6 +146,7 @@ button {
   outline: 0;
 }
 .slide {
+  grid-area: 2/1;
   flex: 0 0 100%;
   scroll-snap-align: start;
   scroll-snap-stop: always;

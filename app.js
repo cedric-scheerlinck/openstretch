@@ -131,49 +131,85 @@ $("app").onclick = (e) => {
   }
   if (!e.target.closest("button") && !String(getSelection())) press();
 };
-// Sideways, by swipe or trackpad, goes to the start of the next or previous body part.
-const part = (d) => {
-  const k = parts.indexOf(S[goal].part) + d;
-  if (!parts[k]) return;
-  const to = () =>
-    go(
-      S.findIndex((s) => s.part === parts[k]),
-      true,
-    );
-  if (calm.matches) return to();
-  deck.animate(
-    { transform: ["none", `translateX(${-d * 25}%)`], opacity: [1, 0] },
-    { duration: 110, easing: "ease-in" },
-  ).onfinish = () => {
-    to();
-    deck.animate(
-      { transform: [`translateX(${d * 25}%)`, "none"], opacity: [0, 1] },
-      { duration: 190, easing: "ease-out" },
-    );
-  };
+// Sideways, by swipe or trackpad, the page moves with the finger and the first stretch of the next or previous body part comes in beside it.
+// drag: which way (d), that stretch (j, or -1 past the ends), its picture (el), and whether it has been let go.
+let drag = null;
+const follow = (x) => {
+  const d = x < 0 ? 1 : -1;
+  if (drag?.d !== d) {
+    drag?.el?.remove();
+    const next = parts[parts.indexOf(S[cur].part) + d],
+      j = S.findIndex((s) => s.part === next);
+    drag = { d, j };
+    if (j >= 0 && !still()) {
+      rest(j);
+      $("app").append((drag.el = deck.children[j].cloneNode(true)));
+    }
+  }
+  if (!still()) shift(drag.j < 0 ? x / (3 + Math.abs(x) / 60) : x);
 };
-let from = null;
+const shift = (x) => {
+  deck.style.transform = x ? `translateX(${x}px)` : "";
+  if (drag.el) drag.el.style.transform = `translateX(${x + drag.d * deck.clientWidth}px)`;
+};
+// Let go: carry on to that body part, or spring back.
+const drop = (on) => {
+  const { d, j, el } = drag,
+    was = [deck, el].map((x) => x?.style.transform || "none"),
+    end = () => {
+      if (on && j >= 0) go(j, true);
+      shift(0);
+      el?.remove();
+      drag = null;
+    };
+  drag.done = true;
+  if (still()) return end();
+  shift(on && j >= 0 ? -d * deck.clientWidth : 0);
+  const move = [deck, el].map((x, i) =>
+    x?.animate({ transform: [was[i], x.style.transform || "none"] }, { duration: 220, easing: "ease-out" }),
+  );
+  move[0].onfinish = end;
+};
+let from = null; // where the finger went down, then how far and how fast it has gone sideways
 $("app").addEventListener(
   "touchstart",
   (e) => {
     const t = e.touches[0];
-    from = e.touches.length > 1 || e.target.closest(".pop") ? null : [t.clientX, t.clientY];
+    if (e.touches.length === 1 && !drag && !between() && !e.target.closest(".pop"))
+      from = { x: t.clientX, y: t.clientY, dx: 0, v: 0 };
   },
   { passive: true },
 );
 $("app").addEventListener(
-  "touchend",
+  "touchmove",
   (e) => {
     if (!from) return;
-    const t = e.changedTouches[0],
-      x = t.clientX - from[0],
-      y = t.clientY - from[1];
-    from = null;
-    if (Math.abs(x) > 50 && Math.abs(x) > 1.5 * Math.abs(y)) part(x < 0 ? 1 : -1);
+    const t = e.touches[0],
+      dx = t.clientX - from.x;
+    if (!drag) {
+      const dy = Math.abs(t.clientY - from.y);
+      if (Math.max(Math.abs(dx), dy) < 8) return;
+      if (Math.abs(dx) <= dy) return (from = null);
+    }
+    if (e.cancelable) e.preventDefault();
+    from.v = (dx - from.dx) / Math.max(1, e.timeStamp - (from.at || 0));
+    from.dx = dx;
+    from.at = e.timeStamp;
+    follow(dx);
   },
-  { passive: true },
+  { passive: false },
 );
-// One trackpad swipe sends a long run of wheel events: act once, then wait for a pause or a clearly new push.
+const lift = (e) => {
+  if (from && drag && !drag.done) {
+    const v = e.timeStamp - from.at < 80 ? -drag.d * from.v : 0; // px per ms, toward the next body part
+    drop(e.type === "touchend" && (v > 0.4 || (v > -0.4 && Math.abs(from.dx) > deck.clientWidth / 3)));
+  }
+  from = null;
+};
+$("app").addEventListener("touchend", lift);
+$("app").addEventListener("touchcancel", lift);
+// A trackpad has no finger to lift: it carries on after a clear push, and springs back if the push stops short.
+// One swipe sends a long run of wheel events, so after acting, wait for a pause or a clearly new push.
 let sum = 0,
   fired = 0,
   was = 0,
@@ -188,15 +224,15 @@ $("app").addEventListener(
     clearTimeout(quiet);
     quiet = setTimeout(() => {
       sum = fired = was = 0;
+      if (drag && !drag.done) drop();
     }, 140);
     if (fired && e.timeStamp - fired > 450 && a > was * 1.6 + 8) sum = fired = 0;
     was = a;
-    if (!fired) {
-      sum += x;
-      if (Math.abs(sum) > 50) {
-        fired = e.timeStamp;
-        part(sum > 0 ? 1 : -1);
-      }
+    if (fired || drag?.done || between()) return;
+    follow(-(sum += x));
+    if (Math.abs(sum) > 150) {
+      fired = e.timeStamp;
+      drop(true);
     }
   },
   { passive: false },
@@ -575,7 +611,7 @@ const tick = (now) => {
   const dt = last ? Math.min(1, (now - last) / 1000) : 0;
   last = now;
   // The timer does not move on while a finger is down or the page is still moving.
-  if (running && (left > dt || k < steps.length - 1 || !(touching || between()))) count(dt);
+  if (running && (left > dt || k < steps.length - 1 || !(touching || drag || between()))) count(dt);
   if (turning) turn(dt);
   else if (!still() && svgs[cur]) {
     clock += Math.min(0.1, dt);
