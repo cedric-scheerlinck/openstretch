@@ -246,8 +246,9 @@ $("app").addEventListener(
   },
   { passive: false },
 );
+const panel = () => document.querySelector("dialog[open]");
 addEventListener("keydown", (e) => {
-  if ($("menu").open) return;
+  if (panel()) return;
   const was = popped();
   if (was) {
     if (e.key === "Escape") {
@@ -279,7 +280,7 @@ addEventListener("keydown", (e) => {
 });
 // Space moves on even when a button was the last thing clicked (Enter still presses it).
 addEventListener("keyup", (e) => {
-  if (e.key === " " && !popped() && !$("menu").open) e.preventDefault();
+  if (e.key === " " && !popped() && !panel()) e.preventDefault();
 });
 // On a computer, show the guide at phone size.
 const phone = (on) => {
@@ -545,6 +546,11 @@ const press = () => {
   draw();
 };
 $("play").onclick = press;
+const pause = () => {
+  running = false;
+  awake();
+  draw();
+};
 // Back to the start of this stretch. A running timer goes on from there, a paused one waits.
 const reset = () => {
   over = false;
@@ -671,9 +677,7 @@ const tally = () => {
 function choose() {
   menu();
   toast();
-  running = false;
-  awake();
-  draw();
+  pause();
   boxes.forEach((b) => (b.checked = !hidden.has(b.value)));
   tally();
   $("menu").showModal();
@@ -718,28 +722,29 @@ $("menu").onclose = () => {
   save();
   build(at);
 };
-// Add to home screen, on phones and tablets only. Android gives the page its own install box to open; Apple only lets it say how.
+// Get the app: puts the page on the home screen, from phones and tablets only. Android gives the page its own install box to open; Apple only lets it say how.
 const apple = "standalone" in navigator && navigator.maxTouchPoints > 1,
   added = navigator.standalone || matchMedia("(display-mode:standalone)").matches;
 let install;
-$("add").hidden = !apple || added;
-if (!/Safari/.test(navigator.userAgent)) $("how").textContent = "Open this page in Safari first."; // inside another app
+$("get").hidden = !apple || added;
+if (!/Safari/.test(navigator.userAgent)) $("steps").textContent = "Open this page in Safari first."; // inside another app
 addEventListener("beforeinstallprompt", (e) => {
   if (!finger.matches) return;
   e.preventDefault();
   install = e;
-  $("add").hidden = false;
+  $("get").hidden = false;
 });
-addEventListener("appinstalled", () => ($("add").hidden = true));
-$("add").onclick = () => {
-  if (install) {
-    install.prompt();
-    install = null; // it opens once; the browser sends another if it can be asked again
-    $("add").hidden = true;
-    return;
-  }
-  $("how").hidden = !$("how").hidden;
-  $("how").scrollIntoView({ block: "nearest" });
+addEventListener("appinstalled", () => ($("get").hidden = true));
+$("get").onclick = () => {
+  menu();
+  pause();
+  if (!install) return $("how").showModal();
+  install.prompt();
+  install = null; // it opens once; the browser sends another if it can be asked again
+  $("get").hidden = true;
+};
+$("how").onclick = (e) => {
+  if (e.target === $("how")) $("how").close();
 };
 build(location.hash.slice(1));
 deck.focus({ preventScroll: true });

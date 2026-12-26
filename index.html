@@ -45,7 +45,9 @@
               <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z" />
               <path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
               <path class="off" d="M16 9.5l5 5M21 9.5l-5 5" />
-            </svg>
+            </svg></button
+          ><button id="get" aria-label="Get the app" title="Get the app" hidden>
+            <svg viewBox="0 0 24 24"><path d="M12 3.500v12M7 11l5 5 5-5M3.500 15.500v5h17v-5" /></svg>
           </button>
         </div>
         <div id="chimes" class="pop" role="group" aria-label="Chime at the end of a hold" hidden></div>
@@ -63,17 +65,28 @@
       </footer>
       <div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
     </div>
-    <button id="phone">Phone view</button>
+    <div id="corner">
+      <a id="code" href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 8v8M18 9c0 4-3 5-6 5s-6 .500-6 2" />
+          <circle cx="6" cy="5.500" r="2.500" />
+          <circle cx="6" cy="18.500" r="2.500" />
+          <circle cx="18" cy="6.500" r="2.500" /></svg
+        >GitHub</a
+      ><button id="phone">Phone view</button>
+    </div>
     <dialog id="menu" aria-label="Choose stretches">
       <header>
         <b>Choose stretches</b><button id="done">Done</button>
         <div><button id="every">Select all</button><button id="none">Deselect all</button></div>
       </header>
       <div id="list"></div>
-      <div id="more">
-        <button id="add" hidden>Add to home screen</button>
-        <a href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener">Make your own</a>
-        <ol id="how" hidden>
+    </dialog>
+    <dialog id="how" aria-label="Get the app">
+      <div>
+        <b>Get the app</b>
+        <p>Put it on your home screen. It opens full screen and works offline.</p>
+        <ol id="steps">
           <li>
             Tap
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -83,6 +96,9 @@
           </li>
           <li>Tap <b>Add to Home Screen</b>.</li>
         </ol>
+        <a href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener"
+          >Open source on GitHub</a
+        >
       </div>
     </dialog>
     <script src="stretches.js"></script>
