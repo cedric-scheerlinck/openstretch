@@ -424,7 +424,7 @@ const draw = () => {
           : [side, rep].filter(Boolean).join(" · "),
   );
   $("left").style.transform =
-    `scaleX(${!over && !fresh && (x.kind === "hold" || x.kind === "move") ? left / x.secs : 0})`;
+    `scaleX(${!over && !fresh && (x.kind === "hold" || x.kind === "move") ? 1 - left / x.secs : 0})`;
   put($("play"), running ? "Pause timer" : fresh ? "Start timer" : over ? "Start again" : "Resume timer");
   swap(loaded, !!x.side && !over);
 };
