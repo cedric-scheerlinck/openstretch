@@ -311,6 +311,10 @@ dialog header {
   padding: 12px 20px 4px;
   border-bottom: 1px solid var(--line);
 }
+/* A panel opens with the focus on its title, so no button looks picked. */
+dialog [autofocus]:focus {
+  outline: 0;
+}
 dialog b {
   font-weight: 600;
   font-size: min(24px, 6.4vw);

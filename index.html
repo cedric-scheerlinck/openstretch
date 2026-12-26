@@ -76,14 +76,14 @@
     </div>
     <dialog id="menu" aria-label="Choose stretches">
       <header>
-        <b>Choose stretches</b><button id="done">Done</button>
+        <b tabindex="-1" autofocus>Choose stretches</b><button id="done">Done</button>
         <div><button id="every">Select all</button><button id="none">Deselect all</button></div>
       </header>
       <div id="list"></div>
     </dialog>
     <dialog id="how" aria-label="Get the app">
       <div>
-        <b>Get the app</b>
+        <b tabindex="-1" autofocus>Get the app</b>
         <p>Put it on your home screen. It opens full screen and works offline.</p>
         <ol id="steps">
           <li>
@@ -91,7 +91,11 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 15V3M8 7l4-4 4 4M8 10.500H5.500V21h13V10.500H16" />
             </svg>
-            <b>Share</b>. It may be behind the <b>•••</b> button.
+            <b>Share</b>. It may be behind
+            <svg viewBox="0 0 24 24" role="img" aria-label="the button with three lines">
+              <path d="M4 7h16M4 12h16M4 17h9" />
+            </svg>
+            or <b>•••</b>.
           </li>
           <li>Tap <b>Add to Home Screen</b>.</li>
         </ol>
