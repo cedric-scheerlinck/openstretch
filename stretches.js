@@ -10,7 +10,7 @@
 //   nod: extra head tilt. bend: curve of the torso, + belly forward, - back rounded. tl, nl, sw, wide: torso and neck length, shoulder and hip width.
 //   view: 'front' for the front or, with scene above, from above; otherwise from the side, facing right. rear: seen from behind. turn, dip: head sideways, head down.
 //   near and far: the two sides of the body, each with a leg and an arm. In front view near is on the left of the picture.
-//     leg: {a:[x,y] ankle, k: which way the knee bends, 1 or -1} or {t: thigh angle, s: shin angle} or {knee:[x,y], a or s},
+//     leg: {a:[x,y] ankle, k: which way the knee bends, 1 or -1, or 0 to keep the leg straight} or {t: thigh angle, s: shin angle} or {knee:[x,y], a or s},
 //       with foot:[angle, sole side 1 or -1, 1 if the toes are tucked under]. Front view without foot shows the shoe head-on, turned by toeTurn.
 //     arm: {h: where the hand is, ek: which way the elbow bends} or {u: upper arm angle, f: forearm angle}, with tip: angle of the fingers.
 //       lift raises the shoulder, ul and fl shorten an arm that points at the viewer, thumb: 1, 0 or -1 shows, hides or flips it.
@@ -249,28 +249,6 @@ const STRETCHES = [
     },
   },
   {
-    id: "bent-knee-calf",
-    part: "Legs",
-    title: "Bent-knee calf",
-    how: "Keep both heels down and bend both knees toward the wall for 30 seconds each side.",
-    time: "30 each side",
-    place: "standing",
-    pose: {
-      alt: "Drawn figure at a wall, bending both knees with the heels down",
-      scene: ["wall", 606],
-      feel: [["near.shin", 0.58, 8, 28, 7]],
-      push: ["hip", -84, -40, 90],
-      from: {
-        hip: [448, 264],
-        back: -80,
-        neck: -78,
-        near: { a: [404, 477], k: 1, foot: [0, 1], h: [594, 170], tip: -85, ek: -1 },
-        far: { a: [482, 477], k: 1, foot: [0, 1], h: [594, 164], tip: -85, ek: -1 },
-      },
-      to: { hip: [440, 308], back: -76 },
-    },
-  },
-  {
     id: "wall-calf",
     part: "Legs",
     title: "Wall calf",
@@ -348,15 +326,16 @@ const STRETCHES = [
       alt: "Drawn figure seen from the front, bending one knee and keeping the other leg straight",
       view: "front",
       feel: [["far.thigh", 0.42, 17, 34, 8]],
-      push: ["hip", 172, -66, 180],
+      push: ["hip", 188, -66, 180],
       from: {
-        hip: [450, 282],
+        hip: [460, 288],
+        tl: 1,
         back: -90,
         neck: -90,
-        near: { a: [330, 477], k: -1, h: ["hip", -36, -14], ek: -1 },
-        far: { a: [570, 477], k: 1, h: ["hip", 36, -14], ek: 1 },
+        near: { knee: [378, 386], a: [320, 477], h: ["hip", -36, -14], ek: -1 },
+        far: { a: [600, 477], k: 0, h: ["hip", 36, -14], ek: 1 },
       },
-      to: { hip: [392, 336], back: -93 },
+      to: { hip: [389, 362], back: -92, tl: 0.92, near: { knee: [304, 378] } },
     },
   },
   {
@@ -390,13 +369,13 @@ const STRETCHES = [
     id: "crossed-leg-lean",
     part: "Hips",
     title: "Crossed-leg lean",
-    how: "Cross one leg in front, raise that arm, and lean the other way for 30 seconds each side.",
+    how: "Cross one leg behind, raise that arm, and lean the other way for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
     pose: {
       alt: "Drawn figure seen from the front, legs crossed, one arm overhead, leaning to the side",
       view: "front",
-      legOrder: ["far", "near"],
+      legOrder: ["near", "far"],
       order: "far legs neck torso near head feel",
       feel: [["near.thigh", 0.12, 25, 34, 10]],
       push: ["near.hand", 34, -22, 40],

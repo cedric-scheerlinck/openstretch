@@ -84,7 +84,7 @@ const solve = (() => {
           ? [q.sh[0] + p.farSh[0], q.sh[1] + p.farSh[1]]
           : q.sh;
       if (i.knee) o.ankle = i.a || go(i.knee, i.s, LEN.shin);
-      else if (i.a) [o.knee, o.ankle] = ik(o.hip, i.a, LEN.thigh, LEN.shin, i.k || 1);
+      else if (i.a) [o.knee, o.ankle] = ik(o.hip, i.a, LEN.thigh, LEN.shin, i.k ?? 1);
       else {
         o.knee = go(o.hip, i.t, LEN.thigh);
         o.ankle = go(o.knee, i.s, LEN.shin);
