@@ -87,21 +87,38 @@ deck.addEventListener(
   () => {
     if (measure() !== size) return; // mid-resize: the observer below puts us back
     show(at());
-    clearTimeout(settle);
-    settle = setTimeout(() => {
-      goal = at();
-      if (heading >= 0) {
-        heading = -1;
-        if (loaded !== cur) load(cur);
-      }
-      if (Math.abs(pos() - cur) < 0.02) {
-        rest(cur - 1);
-        rest(cur + 1);
-      }
-    }, 150);
+    settleSoon();
   },
   { passive: true },
 );
+// Once the scrolling has stopped and no finger is down. Phones can leave the page between two slides, so go to the nearest.
+let touching = false;
+const between = () => Math.abs(pos() - cur) > 0.02;
+const settleSoon = () => {
+  clearTimeout(settle);
+  if (touching) return;
+  settle = setTimeout(() => {
+    goal = at();
+    if (heading >= 0) {
+      heading = -1;
+      if (loaded !== cur) load(cur);
+    }
+    if (between()) settle = setTimeout(() => go(cur), 250);
+    else {
+      rest(cur - 1);
+      rest(cur + 1);
+    }
+  }, 150);
+};
+for (const type of ["touchstart", "touchend", "touchcancel"])
+  deck.addEventListener(
+    type,
+    (e) => {
+      touching = e.touches.length > 0;
+      settleSoon();
+    },
+    { passive: true },
+  );
 const step = (d) => go(goal + d);
 // A click or tap anywhere starts and pauses the timer; swipes and the wheel scroll natively.
 const finger = matchMedia("(pointer:coarse)"),
@@ -321,7 +338,7 @@ const gapFor = (i, from) => ({
           ? GAP.turn
           : GAP.upDown,
 });
-const stepsOf = (i, from = i - 1) => [gapFor(i, from), ...S[i].plan];
+const stepsOf = (i, from) => [gapFor(i, from), ...S[i].plan];
 // The one sound: a chime as each hold ends. chimes.js works out the wave, and it is played as a sound file, because a phone's silent switch mutes the web's other sound tools.
 // Browsers only allow sound that starts from a tap, so the first tap plays a moment of silence to unlock the player.
 const RATE = 44100,
@@ -428,9 +445,10 @@ const draw = () => {
   put($("play"), running ? "Pause timer" : fresh ? "Start timer" : over ? "Start again" : "Resume timer");
   swap(loaded, !!x.side && !over);
 };
-// Set the timer to the start of stretch i. A running timer goes on counting from there.
-function load(i) {
-  steps = stepsOf(i, running ? loaded : i - 1);
+// Set the timer to the start of stretch i. It keeps running when the timer itself moved on; moving by hand stops it until the next tap.
+function load(i, auto) {
+  if (!auto && loaded >= 0) running = false;
+  steps = stepsOf(i, loaded);
   loaded = i;
   over = false;
   k = 0;
@@ -448,7 +466,7 @@ const finish = () => {
     const i = loaded + 1;
     go(i);
     if (heading < 0) show(i);
-    load(i);
+    load(i, true);
     return;
   }
   running = false;
@@ -470,7 +488,10 @@ const count = (dt) => {
 };
 const press = () => {
   wakeSound();
-  if (over) go(0, true);
+  if (over) {
+    go(0, true);
+    load(0);
+  }
   running = !running;
   // Starting means you are in position, so the stretch begins at once.
   if (running && k === 0 && left === steps[0].secs) {
@@ -492,7 +513,6 @@ const reset = () => {
 };
 $("reset").onclick = reset;
 $("first").onclick = () => {
-  running = false;
   go(0, true);
   load(0);
   reset();
@@ -554,7 +574,8 @@ let last = 0;
 const tick = (now) => {
   const dt = last ? Math.min(1, (now - last) / 1000) : 0;
   last = now;
-  if (running) count(dt);
+  // The timer does not move on while a finger is down or the page is still moving.
+  if (running && (left > dt || k < steps.length - 1 || !(touching || between()))) count(dt);
   if (turning) turn(dt);
   else if (!still() && svgs[cur]) {
     clock += Math.min(0.1, dt);

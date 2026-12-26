@@ -4,7 +4,7 @@ The free stretch app: 50 animated stretches, feet to head, with a hands-free tim
 
 **Open it: https://cedric-scheerlinck.github.io/openstretch/**
 
-Tap to start. The timer runs through every stretch and moves on by itself. Swipe up to skip, sideways to change body part.
+Tap to start. The timer runs through every stretch and moves on by itself. Swipe up to skip or sideways to change body part, then tap to go on from there.
 
 ## Put it on your phone
 

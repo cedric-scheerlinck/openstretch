@@ -107,7 +107,7 @@ button {
   outline: 3px solid var(--hot);
   outline-offset: -3px;
 }
-/* The top row: the body part on the left, which opens a list to jump, and the four controls on the right. */
+/* The top row: the body part on the left, which opens a list to jump, then back to top, and the four controls on the right. */
 #top {
   position: relative;
   z-index: 2;
@@ -122,7 +122,7 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 10px 0 0;
+  padding: 0;
   font-size: 19px;
   font-weight: 600;
   color: var(--mat);
@@ -163,6 +163,7 @@ figure svg {
   width: 100%;
   height: 100%;
   display: block;
+  pointer-events: none;
 }
 h2 {
   font-size: clamp(32px, 4.4cqw, 52px);
@@ -366,25 +367,34 @@ dialog header div button {
   transform-origin: 0 0;
   transform: scaleX(0);
 }
-#tools,
-#back {
+#tools {
   display: flex;
 }
-#tools button,
-#back button {
+#first,
+#reset,
+#tools button {
   display: grid;
   place-items: center;
   width: 44px;
   padding: 0;
 }
+#first,
 #tools button {
   color: var(--soft);
 }
+#first {
+  margin-right: auto;
+}
+#first:hover,
 #tools button:hover {
   color: var(--ink);
 }
+#reset {
+  align-self: stretch;
+  width: 64px;
+}
 #top svg,
-#back svg {
+#reset svg {
   width: 26px;
   height: 26px;
   fill: none;
@@ -392,6 +402,10 @@ dialog header div button {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+#reset svg {
+  width: clamp(40px, 6cqh, 56px);
+  height: auto;
 }
 #mute[aria-pressed="false"] .on,
 #mute[aria-pressed="true"] .off {
@@ -464,9 +478,6 @@ dialog header div button {
   }
   .txt {
     padding: 20px 20px 16px;
-  }
-  #back {
-    flex-direction: column;
   }
 }
 @container (orientation:landscape) and (max-height:500px) {
