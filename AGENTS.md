@@ -14,4 +14,5 @@ A static web app: no server, no build step, no dependencies. Keep it that way, a
 - To add a stretch, copy the entry closest to it in `stretches.js` and change it. The figure is drawn from the pose, so every stretch keeps the same style.
 - After changing a pose, look at the start, the middle, the full stretch and the other side. Limbs should not jump, and hands should stay within arm's reach.
 - To check a change, run `python3 -m http.server` here and open http://localhost:8000 at phone size and computer size. Each stretch must fit its screen without scrolling. `#cat-cow` at the end of the address opens that stretch.
+- **With every release, raise each `v=` in `index.html` by one.** Browsers keep files for a while, and a new page with an old script breaks.
 - If you add a file the page needs, list it in `sw.js` too, or it won't work offline.
