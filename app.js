@@ -718,6 +718,29 @@ $("menu").onclose = () => {
   save();
   build(at);
 };
+// Add to home screen, on phones and tablets only. Android gives the page its own install box to open; Apple only lets it say how.
+const apple = "standalone" in navigator && navigator.maxTouchPoints > 1,
+  added = navigator.standalone || matchMedia("(display-mode:standalone)").matches;
+let install;
+$("add").hidden = !apple || added;
+if (!/Safari/.test(navigator.userAgent)) $("how").textContent = "Open this page in Safari first."; // inside another app
+addEventListener("beforeinstallprompt", (e) => {
+  if (!finger.matches) return;
+  e.preventDefault();
+  install = e;
+  $("add").hidden = false;
+});
+addEventListener("appinstalled", () => ($("add").hidden = true));
+$("add").onclick = () => {
+  if (install) {
+    install.prompt();
+    install = null; // it opens once; the browser sends another if it can be asked again
+    $("add").hidden = true;
+    return;
+  }
+  $("how").hidden = !$("how").hidden;
+  $("how").scrollIntoView({ block: "nearest" });
+};
 build(location.hash.slice(1));
 deck.focus({ preventScroll: true });
 
