@@ -313,7 +313,7 @@ dialog header {
 }
 dialog b {
   font-weight: 600;
-  font-size: 24px;
+  font-size: min(24px, 6.4vw);
 }
 dialog header div {
   grid-column: 1/-1;

@@ -667,7 +667,7 @@ const tally = () => {
   }
   const n = boxes.filter((x) => x.checked).length;
   $("done").disabled = !n;
-  $("done").textContent = n ? "Done" : "Pick at least one";
+  $("done").textContent = n ? "Done" : "Pick one";
 };
 function choose() {
   menu();
