@@ -107,7 +107,7 @@ button {
   outline: 3px solid var(--hot);
   outline-offset: -3px;
 }
-/* The top row: the body part on the left, which opens a list to jump, then back to top, and the four controls on the right. */
+/* The top row: the body part on the left, which opens a list to jump, and the controls on the right. */
 #top {
   position: relative;
   z-index: 2;
@@ -372,7 +372,6 @@ dialog header div button {
 #tools {
   display: flex;
 }
-#first,
 #reset,
 #tools button {
   display: grid;
@@ -380,14 +379,9 @@ dialog header div button {
   width: 44px;
   padding: 0;
 }
-#first,
 #tools button {
   color: var(--soft);
 }
-#first {
-  margin-right: auto;
-}
-#first:hover,
 #tools button:hover {
   color: var(--ink);
 }
