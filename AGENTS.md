@@ -1,0 +1,17 @@
+# Guide for AI agents
+
+A static web app: no server, no build step, no dependencies. Keep it that way, and keep it small.
+
+| To change                                          | Edit                                                                                         |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Stretches: which, order, wording, times, poses     | `stretches.js` (format at the top)                                                           |
+| Drawing colors, body and clothes                   | `C` and `EDGE` at the top of `figure.js`                                                     |
+| Page colors, type, layout                          | `style.css` (colors at the top)                                                              |
+| End-of-hold chimes                                 | `CHIMES` in `chimes.js`                                                                      |
+| Timer, gaps between stretches, swipes, keys, menus | `app.js`                                                                                     |
+| Name and icon                                      | the first lines of `index.html`, `manifest.webmanifest`, `README.md`, `icon.png` (512 x 512) |
+
+- To add a stretch, copy the entry closest to it in `stretches.js` and change it. The figure is drawn from the pose, so every stretch keeps the same style.
+- After changing a pose, look at the start, the middle, the full stretch and the other side. Limbs should not jump, and hands should stay within arm's reach.
+- To check a change, run `python3 -m http.server` here and open http://localhost:8000 at phone size and computer size. Each stretch must fit its screen without scrolling. `#cat-cow` at the end of the address opens that stretch.
+- If you add a file the page needs, list it in `sw.js` too, or it won't work offline.

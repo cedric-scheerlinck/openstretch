@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>OpenStretch: The free stretch app</title>
+    <meta
+      name="description"
+      content="50 animated stretches with a hands-free timer. No sign-up, no ads, works offline."
+    />
+    <meta property="og:title" content="OpenStretch: The free stretch app" />
+    <meta
+      property="og:description"
+      content="50 animated stretches with a hands-free timer. No sign-up, no ads, works offline."
+    />
+    <meta property="og:image" content="https://cedric-scheerlinck.github.io/openstretch/icon.png" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e1430" media="(prefers-color-scheme: dark)" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.png" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="top">
+        <button id="part" aria-haspopup="true" aria-expanded="false">
+          <span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
+        </button>
+        <div id="tools">
+          <button id="never" aria-label="Never show this stretch again" title="Never show this again">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M4 6.5h16M9.5 6.500V4h5v2.500M6.500 6.500l1 13.500h9l1-13.500M10.200 10.500v5.500M13.800 10.500v5.500"
+              />
+            </svg></button
+          ><button id="choose" aria-label="Choose stretches">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M3.500 6l1.500 1.500L8 4.500M3.500 12.500L5 14l3-3M3.500 19L5 20.500l3-3M12 6h9M12 12.500h9M12 19h9"
+              />
+            </svg></button
+          ><button id="pick" aria-label="Choose a chime" aria-haspopup="true" aria-expanded="false">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15ZM10 20.500a2.200 2.200 0 0 0 4 0" />
+            </svg></button
+          ><button id="mute" aria-label="Sound">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z" />
+              <path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
+              <path class="off" d="M16 9.5l5 5M21 9.5l-5 5" />
+            </svg>
+          </button>
+        </div>
+        <nav id="parts" class="pop" aria-label="Body part" hidden></nav>
+        <div id="chimes" class="pop" role="group" aria-label="Chime at the end of a hold" hidden></div>
+      </header>
+      <main id="deck" tabindex="0" aria-label="Stretches"></main>
+      <footer id="foot">
+        <div id="bar">
+          <div id="num" aria-hidden="true"></div>
+          <div><b id="say" aria-live="polite"></b><span id="sub"></span></div>
+          <button id="play"></button><i id="left"></i>
+        </div>
+      </footer>
+      <div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
+    </div>
+    <button id="phone">Phone view</button>
+    <dialog id="menu" aria-label="Choose stretches">
+      <header>
+        <b>Stretches</b><button id="done">Done</button>
+        <div><button id="every">Select all</button><button id="none">Deselect all</button></div>
+      </header>
+      <div id="list"></div>
+    </dialog>
+    <script src="stretches.js"></script>
+    <script src="figure.js"></script>
+    <script src="chimes.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
