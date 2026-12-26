@@ -61,23 +61,19 @@ const show = (i) => {
   try {
     history.replaceState(null, "", "#" + S[i].id);
   } catch {}
-  if (heading < 0 || i === heading) {
-    heading = -1;
-    if (loaded !== i) load(i);
-  }
 };
-// goal is where we are heading, so quick repeated presses each count.
 const measure = () => deck.getBoundingClientRect().height; // one slide
-let goal = 0,
-  settle,
-  heading = -1,
-  size = measure(); // heading: the slide a button, key or the timer is scrolling to, so the ones passed on the way don't start
-const go = (i, jump) => {
-  i = goal = Math.max(0, Math.min(S.length - 1, i));
-  if (!jump && i !== cur) heading = i;
-  else heading = -1;
+let settle,
+  own = false, // the page is on its way to the timer's stretch by itself; a finger or the wheel takes over
+  size = measure();
+// Go to stretch i and set the timer to it. auto: the timer itself moved on, so it keeps running.
+const go = (i, jump, auto) => {
+  i = Math.max(0, Math.min(S.length - 1, i));
+  own = !jump;
   deck.scrollTo({ top: i * size, behavior: jump || calm.matches ? "instant" : "smooth" });
   if (jump) show(i);
+  if (i !== loaded) load(i, auto);
+  settleSoon();
 };
 const pos = () => deck.scrollTop / size,
   at = () => Math.max(0, Math.min(S.length - 1, Math.round(pos())));
@@ -90,20 +86,22 @@ deck.addEventListener(
   },
   { passive: true },
 );
-// Once the scrolling has stopped and no finger is down. Phones can leave the page between two slides, so go to the nearest.
-let touching = false;
-const between = () => Math.abs(pos() - cur) > 0.02;
+// Once the scrolling has stopped and no finger is down: if a person moved the page to another stretch, the timer goes there and stops.
+// If the page isn't on the timer's stretch then (a touch can halt it, and phones can leave it between two slides), it goes there.
+let touching = false,
+  startY;
+const between = (slack = 0.02) => Math.abs(pos() - loaded) > slack;
+const land = () => {
+  if (!own && cur !== loaded) load(cur);
+};
 const settleSoon = () => {
   clearTimeout(settle);
   if (touching) return;
   settle = setTimeout(() => {
-    goal = at();
-    if (heading >= 0) {
-      heading = -1;
-      if (loaded !== cur) load(cur);
-    }
-    if (between()) settle = setTimeout(() => go(cur), 250);
+    land();
+    if (between(0.002)) settle = setTimeout(() => go(loaded), 250);
     else {
+      own = false;
       rest(cur - 1);
       rest(cur + 1);
     }
@@ -114,11 +112,19 @@ for (const type of ["touchstart", "touchend", "touchcancel"])
     type,
     (e) => {
       touching = e.touches.length > 0;
+      startY = e.touches[0]?.clientY;
       settleSoon();
     },
     { passive: true },
   );
-const step = (d) => go(goal + d);
+deck.addEventListener(
+  "touchmove",
+  (e) => {
+    if (Math.abs(e.touches[0].clientY - startY) > 8) own = false;
+  },
+  { passive: true },
+);
+const step = (d) => go(loaded + d);
 // A click or tap anywhere starts and pauses the timer; swipes and the wheel scroll natively.
 const finger = matchMedia("(pointer:coarse)"),
   tap = () => (finger.matches ? "Tap" : "Click");
@@ -218,8 +224,10 @@ let sum = 0,
 $("app").addEventListener(
   "wheel",
   (e) => {
-    const x = e.deltaX * (e.deltaMode ? 30 : 1),
+    const unit = e.deltaMode ? 30 : 1,
+      x = e.deltaX * unit,
       a = Math.abs(x);
+    if (Math.abs(e.deltaY * unit) > 8) own = false;
     if (a <= Math.abs(e.deltaY) || e.ctrlKey || e.target.closest(".pop")) return;
     e.preventDefault();
     clearTimeout(quiet);
@@ -295,7 +303,7 @@ addEventListener("hashchange", () => {
 });
 new ResizeObserver(() => {
   size = measure();
-  if (cur >= 0) go(cur, true);
+  if (cur >= 0) go(own ? loaded : cur, true);
 }).observe(deck);
 // Animate only the slide on screen. With reduced motion on, start paused at the full stretch.
 const others = new Set(); // the slides now drawn on their other side
@@ -500,10 +508,7 @@ const enter = () => {
 };
 const finish = () => {
   if (loaded < S.length - 1) {
-    const i = loaded + 1;
-    go(i);
-    if (heading < 0) show(i);
-    load(i, true);
+    go(loaded + 1, false, true);
     return;
   }
   running = false;
@@ -525,6 +530,7 @@ const count = (dt) => {
 };
 const press = () => {
   wakeSound();
+  land();
   if (over) {
     go(0, true);
     load(0);
@@ -603,8 +609,8 @@ let last = 0;
 const tick = (now) => {
   const dt = last ? Math.min(1, (now - last) / 1000) : 0;
   last = now;
-  // The timer does not move on while a finger is down or the page is still moving.
-  if (running && (left > dt || k < steps.length - 1 || !(touching || drag || between()))) count(dt);
+  // The timer waits while a person is moving the page, and does not move on while a finger is down or the page is still moving.
+  if (running && (own || !between()) && (left > dt || k < steps.length - 1 || !(touching || drag || own))) count(dt);
   if (turning) turn(dt);
   else if (!still() && svgs[cur]) {
     clock += Math.min(0.1, dt);
