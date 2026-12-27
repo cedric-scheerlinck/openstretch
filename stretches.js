@@ -95,6 +95,27 @@ const STRETCHES = [
     },
   },
   {
+    id: "knee-over-toes",
+    part: "Legs",
+    title: "Knee over toes",
+    how: "Kneel on one knee and ease the front knee past your toes, heel down, for 30 seconds each side.",
+    time: "30 each side",
+    place: "kneeling",
+    pose: {
+      alt: "Drawn figure kneeling on the back knee, easing the front knee forward past the toes with the heel down",
+      feel: [["near.shin", 0.62, 8, 26, 7]],
+      push: ["near.knee", 34, -30, 16],
+      from: {
+        hip: [430, 481, -92],
+        back: -84,
+        neck: -80,
+        near: { a: [530, 477], k: 1, foot: [0, 1], h: ["near.thigh", 0.86, -20], ek: -1 },
+        far: { knee: [430, 481], s: 180, foot: [160, 1], h: ["near.thigh", 0.8, -20], ek: -1 },
+      },
+      to: { hip: [430, 481, -66], back: -74, neck: -70 },
+    },
+  },
+  {
     id: "kneeling-hip-flexor",
     part: "Legs",
     title: "Kneeling hip flexor",
