@@ -3,7 +3,9 @@
 // part: the section it is listed under. The floor stretches come first and the standing ones after, so people get up only once.
 // time: "30" holds for 30 seconds, "30 moving" keeps moving slowly for 30 seconds, "15 x2" holds 15 seconds twice, and "each side" after any
 // of them does it on both sides. Keep it in step with the sentence in how.
-// place: standing, kneeling, sitting, back or front. The timer allows more time between stretches when it changes.
+// place: standing, kneeling, sitting, back or front (lying on it).
+// legs: a name shared by the stretches with the legs in the same spot. Leave it out when no other has them there, or when they change with the side.
+//   place and legs set the time to get into a stretch: 4 seconds with the same legs, 5 when the legs move, 6 to lie down, roll over or get up.
 //
 // pose: the drawing, on a 900 x 600 stage with the floor at y=497. It moves between a start pose (from) and the full stretch (to, which
 // lists only what changes). Angles are in degrees: 0 right, 90 down, 180 left, -90 up.
@@ -59,6 +61,7 @@ const STRETCHES = [
     how: "Kneel with your toes tucked under and sit back on your heels for 20 seconds.",
     time: "20",
     place: "kneeling",
+    legs: "knees",
     pose: {
       alt: "Drawn figure kneeling with the toes tucked under, sitting back onto the heels",
       feel: [["near.sole", 0.62, -6, 24, 7]],
@@ -80,6 +83,7 @@ const STRETCHES = [
     how: "Kneel with the tops of your feet on the floor and sit back on your heels for 20 seconds.",
     time: "20",
     place: "kneeling",
+    legs: "knees",
     pose: {
       alt: "Drawn figure kneeling with the tops of the feet on the floor, sitting back onto the heels",
       feel: [["near.shin", 0.5, -7, 32, 7]],
@@ -472,6 +476,7 @@ const STRETCHES = [
     how: "Lie back, hold your ankles, and draw your knees wide toward your armpits for 30 seconds.",
     time: "30",
     place: "back",
+    legs: "pulled up",
     pose: {
       alt: "Drawn figure lying on the back, holding the ankles and drawing the knees toward the armpits",
       legTop: 1,
@@ -497,6 +502,7 @@ const STRETCHES = [
     how: "Lie on your back and hug both knees toward your chest for 30 seconds.",
     time: "30",
     place: "back",
+    legs: "pulled up",
     pose: {
       alt: "Drawn figure lying on the back, hugging both knees toward the chest",
       legTop: 1,
@@ -573,6 +579,7 @@ const STRETCHES = [
     how: "Sit your hips back to your heels and reach your arms forward for 30 seconds.",
     time: "30",
     place: "kneeling",
+    legs: "knees",
     pose: {
       alt: "Drawn figure sitting back on the heels with the arms stretched forward on the floor",
       feel: [["torso", 0.5, -16, 40, 8]],
@@ -595,6 +602,7 @@ const STRETCHES = [
     how: "Sit back on your heels and walk both hands over to one side for 20 seconds each side.",
     time: "20 each side",
     place: "kneeling",
+    legs: "knees",
     pose: {
       alt: "Drawn figure seen from above in child's pose, both hands walked over to one side",
       view: "front",
@@ -620,6 +628,7 @@ const STRETCHES = [
     how: "Keep your hips over your knees and slide your chest toward the floor for 30 seconds.",
     time: "30",
     place: "kneeling",
+    legs: "knees",
     pose: {
       alt: "Drawn figure kneeling with hips high, walking the hands forward and sinking the chest",
       feel: [["torso", 0.84, 2, 24, 11]],
@@ -641,6 +650,7 @@ const STRETCHES = [
     how: "On hands and knees, slide one arm under your chest and rest on that shoulder for 30 seconds each side.",
     time: "30 each side",
     place: "kneeling",
+    legs: "knees",
     pose: {
       alt: "Drawn figure seen from above on hands and knees, sliding one arm under the chest and resting that shoulder and the side of the head on the mat",
       view: "front",
@@ -675,6 +685,7 @@ const STRETCHES = [
     how: "On hands and knees, slowly round your back up, then let it sag, for 30 seconds.",
     time: "30 moving",
     place: "kneeling",
+    legs: "knees",
     pose: {
       alt: "Drawn figure on hands and knees, arching and then rounding the back",
       feel: [["torso", 0.5, -13, 42, 8]],
@@ -856,6 +867,7 @@ const STRETCHES = [
     how: "Reach one arm up and over, sliding the other down your leg, for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure seen from the front, one arm overhead, bending to the side",
       view: "front",
@@ -879,6 +891,7 @@ const STRETCHES = [
     how: "Put your hands on your lower back and slowly lean back, hips forward, then come up, for 30 seconds.",
     time: "30 moving",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure standing with hands on the lower back, easing the hips forward and leaning back",
       feel: [["torso", 0.36, 17, 34, 8]],
@@ -900,6 +913,7 @@ const STRETCHES = [
     how: "Link your hands, reach forward and round your upper back for 30 seconds.",
     time: "30",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure reaching linked hands forward and rounding the upper back",
       crop: [330, -30, 450, 300],
@@ -973,6 +987,7 @@ const STRETCHES = [
     how: "Straighten one arm, fingers up, and pull them back toward you for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure with one arm straight ahead, pulling the fingers back toward the body",
       crop: [330, -40, 420, 300],
@@ -994,6 +1009,7 @@ const STRETCHES = [
     how: "Press your palms together at your chest and lower your hands toward your waist for 30 seconds.",
     time: "30",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure seen from the front, palms pressed together, lowering the hands toward the waist",
       view: "front",
@@ -1019,6 +1035,7 @@ const STRETCHES = [
     how: "Straighten one arm, palm down, and press that hand toward the floor for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure with one arm straight ahead, pressing the back of the hand down",
       crop: [330, -40, 420, 300],
@@ -1040,6 +1057,7 @@ const STRETCHES = [
     how: "Drop one hand behind your head and ease that elbow inward for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure seen from the front, one hand behind the head while the other hand draws the elbow in",
       view: "front",
@@ -1063,6 +1081,7 @@ const STRETCHES = [
     how: "Link your hands and reach for the ceiling, ribs down, for 30 seconds.",
     time: "30",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure seen from the front, reaching both linked hands overhead",
       view: "front",
@@ -1088,6 +1107,7 @@ const STRETCHES = [
     how: "Reach one hand down your back and the other up to meet it for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure seen from behind, one hand reaching down the back and the other reaching up to meet it",
       view: "front",
@@ -1114,6 +1134,7 @@ const STRETCHES = [
     how: "Hold one arm across your chest, near the elbow, for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure seen from the front, pulling one straight arm across the chest",
       view: "front",
@@ -1137,6 +1158,7 @@ const STRETCHES = [
     how: "Tilt one ear toward your shoulder, helped lightly by your hand, for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure seen from the front, one hand easing the head toward the shoulder",
       view: "front",
@@ -1155,6 +1177,7 @@ const STRETCHES = [
     how: "Turn your head a little and look down toward your armpit for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure seen from the front, head turned a little and looking down toward one armpit, helped by a hand",
       view: "front",
@@ -1173,6 +1196,7 @@ const STRETCHES = [
     how: "Keep your shoulders still and look over one for 20 seconds each side.",
     time: "20 each side",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure seen from the front, turning the head to look over one shoulder",
       view: "front",
@@ -1190,6 +1214,7 @@ const STRETCHES = [
     how: "Keep your chin level and slowly glide your head straight back, then let go, for 30 seconds.",
     time: "30 moving",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure gliding the head straight back with the chin level",
       crop: bust,
@@ -1206,6 +1231,7 @@ const STRETCHES = [
     how: "Stand tall and slowly tip your head back to look up, then return, for 20 seconds.",
     time: "20 moving",
     place: "standing",
+    legs: "upright",
     pose: {
       alt: "Drawn figure tipping the head back to look up",
       crop: bust,

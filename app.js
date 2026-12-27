@@ -1,14 +1,19 @@
 // What the timer counts for one stretch. "30": hold for 30 seconds. "30 moving": keep moving slowly for 30 seconds. "15 x2": hold 15 seconds, twice.
 // "each side" does it all twice, with the drawing using the other leg or arm the second time.
-const LET_GO = 3,
-  SWITCH = 3;
-const planOf = (time) => {
-  const [, n, moving, x] = time.match(/^(\d+)( moving)?(?: x(\d+))?/),
+const LET_GO = 3;
+// Seconds to get from one stretch into the next, by how much the body moves: only the arms, the head or a small shift; the legs too;
+// or lying down, rolling over or getting up. Switching sides counts as moving from a stretch to itself.
+const MOVE = { small: 4, legs: 5, big: 6 },
+  height = (s) => (s.place === "sitting" ? "kneeling" : s.place), // between kneeling and sitting only the legs move
+  moveSecs = (a, b) => (height(a) !== height(b) ? MOVE.big : a.legs && a.legs === b.legs ? MOVE.small : MOVE.legs);
+const planOf = (s) => {
+  const { time } = s,
+    [, n, moving, x] = time.match(/^(\d+)( moving)?(?: x(\d+))?/),
     two = time.endsWith("each side"),
     reps = +x || 1,
     plan = [];
   for (let side = 0; side < (two ? 2 : 1); side++) {
-    if (side) plan.push({ kind: "switch", secs: SWITCH, side });
+    if (side) plan.push({ kind: "switch", secs: moveSecs(s, s), side });
     for (let r = 1; r <= reps; r++) {
       if (r > 1) plan.push({ kind: "relax", secs: LET_GO, side, r, reps });
       plan.push({ kind: moving ? "move" : "hold", secs: +n, side, two, r, reps });
@@ -16,7 +21,7 @@ const planOf = (time) => {
   }
   return plan;
 };
-const ALL = STRETCHES.map((s) => ({ ...s, plan: planOf(s.time) }));
+const ALL = STRETCHES.map((s) => ({ ...s, plan: planOf(s) }));
 const $ = (i) => document.getElementById(i),
   deck = $("deck"),
   calm = matchMedia("(prefers-reduced-motion:reduce)");
@@ -338,8 +343,6 @@ calm.addEventListener?.("change", () => S.forEach((s, i) => rest(i)));
 
 // ---- The timer ----
 // Get ready, stretch, switch sides, scroll on, and again to the end.
-const GAP = { same: 3, turn: 4.5, upDown: 6 },
-  isUp = (s) => s.place === "standing"; // seconds to get into place: same position, a new one, and up from or down to the floor
 let sound = true,
   running = false,
   loaded = -1,
@@ -355,18 +358,7 @@ const keep = (key, v) => {
     localStorage[key] = v;
   } catch {}
 };
-const gapFor = (i, from) => ({
-  kind: "ready",
-  secs:
-    !S[from] || from === i
-      ? GAP.turn
-      : S[i].place === S[from].place
-        ? GAP.same
-        : isUp(S[i]) === isUp(S[from])
-          ? GAP.turn
-          : GAP.upDown,
-});
-const stepsOf = (i, from) => [gapFor(i, from), ...S[i].plan];
+const stepsOf = (i, from) => [{ kind: "ready", secs: moveSecs(S[from] || S[i], S[i]) }, ...S[i].plan];
 // The one sound: a chime as each hold ends. chimes.js works out the wave, and it is played as a sound file, because a phone's silent switch mutes the web's other sound tools.
 // Browsers only allow sound that starts from a tap, so the first tap plays a moment of silence to unlock the player.
 const RATE = 44100,
