@@ -12,13 +12,14 @@
 //   view: 'front' for the front or, with scene above, from above; otherwise from the side, facing right. rear: seen from behind. turn, dip: head sideways, head down.
 //   near and far: the two sides of the body, each with a leg and an arm. In front view near is on the left of the picture.
 //     leg: {a:[x,y] ankle, k: which way the knee bends, 1 or -1, or 0 to keep the leg straight} or {t: thigh angle, s: shin angle} or {knee:[x,y], a or s},
-//       with foot:[angle, sole side 1 or -1, 1 if the toes are tucked under]. Front view without foot shows the shoe head-on, turned by toeTurn.
+//       with foot:[angle, sole side 1 or -1, 1 if the toes are tucked under]. Front view without foot shows the shoe head-on, turned by toeTurn,
+//       or from below with sole: angle of the toes, for a foot resting on its top.
 //     arm: {h: where the hand is, ek: which way the elbow bends} or {u: upper arm angle, f: forearm angle}, with tip: angle of the fingers.
 //       lift raises the shoulder, ul and fl shorten an arm that points at the viewer, thumb: 1, 0 or -1 shows, hides or flips it.
 //   A place is [x,y], or ['near.shin', how far along, pixels across] on a bone, or ['head',dx,dy] from a joint. Keep hands within arm's reach.
 //   feel: orange patches, [bone, how far along, pixels across, half length, half width]. push: the arrow, [joint, dx, dy, angle].
 //   scene: ['wall',x], ['wallLeft',x], ['door',half width], or ['above',x,y,width,height] for a mat seen from above.
-//   crop: a fixed picture frame. order, legOrder, armOrder, legTop, shinTop, feelOver: what is drawn on top of what.
+//   crop: a fixed picture frame. order, legOrder, armOrder, legTop, shinTop, feelOver: what is drawn on top of what. nearShin in order keeps the near shin above the patches.
 //   otherSide and tweak: adjustments for the turn with the other leg or arm.
 
 // Starting points shared by several stretches.
@@ -87,8 +88,8 @@ const STRETCHES = [
         hip: [470, 481, -122],
         back: -88,
         neck: -82,
-        near: { knee: [470, 481], s: 180, foot: [180, 1], h: ["near.thigh", 0.5, 24], ek: -1 },
-        far: { knee: [470, 481], s: 180, foot: [180, 1], h: ["near.thigh", 0.45, 24], ek: -1 },
+        near: { knee: [470, 481], s: 180, foot: [160, 1], h: ["near.thigh", 0.5, 24], ek: -1 },
+        far: { knee: [470, 481], s: 180, foot: [160, 1], h: ["near.thigh", 0.45, 24], ek: -1 },
       },
       to: { hip: [470, 481, -153], back: -92 },
     },
@@ -102,18 +103,18 @@ const STRETCHES = [
     place: "kneeling",
     pose: {
       alt: "Drawn figure kneeling with the back shin up a wall, lifting the chest upright",
-      scene: ["wallLeft", 344],
+      scene: ["wallLeft", 356],
       feel: [["near.thigh", 0.45, -16, 34, 8]],
       push: ["sh", 62, 30, 0],
       from: {
-        hip: [388, 481, -52],
+        hip: [410, 481, -52],
         back: -42,
         neck: -40,
-        near: { knee: [388, 481], s: -104, foot: [-93, 1], h: ["far.thigh", 0.95, -22], ek: -1 },
-        far: { a: [556, 477], k: 1, foot: [0, 1], h: ["far.thigh", 0.9, -22], ek: -1 },
+        near: { knee: [410, 481], s: -110, foot: [-92, 1], h: ["far.thigh", 0.95, -22], ek: -1 },
+        far: { a: [578, 477], k: 1, foot: [0, 1], h: ["far.thigh", 0.9, -22], ek: -1 },
       },
       to: {
-        hip: [388, 481, -60],
+        hip: [410, 481, -60],
         back: -88,
         neck: -82,
         near: { h: ["far.thigh", 0.5, -26] },
@@ -165,7 +166,7 @@ const STRETCHES = [
         tl: 0.24,
         nl: 0.3,
         near: { knee: [399, 355], a: [410, 248], foot: [-172, 1], h: [378, 408], ek: 1 },
-        far: { knee: [627, 280], a: [735, 278], foot: [14, -1], h: [378, 192], ek: -1 },
+        far: { knee: [627, 280], a: [735, 278], sole: 2, h: [378, 192], ek: -1 },
       },
       to: { tl: 0.52, nl: 1, sw: 0.85, near: { h: [302, 340] }, far: { h: [302, 260] } },
     },
@@ -385,7 +386,7 @@ const STRETCHES = [
         turn: 0,
         sw: 1,
         near: { knee: [344, 472], a: [474, 470], toeTurn: -80, h: ["far.knee", 0, 14], ek: -1 },
-        far: { knee: [446, 372], a: [392, 477], u: 60, f: 100 },
+        far: { shinTop: 1, knee: [446, 372], a: [392, 477], u: 60, f: 100 },
       },
       to: { turn: 0.95, sw: 0.62, near: { h: ["far.knee", 18, 10] }, far: { u: 40, f: 100 } },
     },
@@ -401,18 +402,21 @@ const STRETCHES = [
       alt: "Drawn figure seen from above, lying on the back with one ankle on the other knee, pulling that thigh toward the chest",
       view: "front",
       scene: ["above", 170, 130, 520, 340],
-      order: "neck torso head near far legs feel",
+      order: "neck torso head near far legs feel nearShin",
       legOrder: ["far", "near"],
-      feel: [["near.thigh", 0.12, -20, 26, 10]],
+      feel: [["near.thigh", 0.06, -20, 20, 8]],
       push: ["far.ankle", 80, 60, 180],
       from: {
         hip: [450, 300],
         back: 180,
         neck: 180,
-        near: { knee: [498, 384], a: [492, 276], toeTurn: 176, h: ["far.thigh", 0.6, 14], ek: 1 },
-        far: { knee: [492, 280], a: [592, 280], toeTurn: -90, h: ["far.thigh", 0.6, -14], ek: -1 },
+        near: { shinTop: 1, knee: [498, 384], a: [492, 276], toeTurn: 176, h: ["far.thigh", 0.6, 14], ek: -1 },
+        far: { shinTop: 1, knee: [492, 280], a: [592, 280], toeTurn: -90, h: ["far.thigh", 0.6, -14], ek: 1 },
       },
-      to: { near: { knee: [424, 392], a: [404, 284] }, far: { knee: [406, 286], a: [512, 282] } },
+      to: {
+        near: { knee: [424, 392], a: [404, 284], h: ["far.thigh", 0.6, -12] },
+        far: { knee: [406, 286], a: [512, 282], h: ["far.thigh", 0.6, 12] },
+      },
     },
   },
   {
@@ -605,8 +609,8 @@ const STRETCHES = [
         hip: [530, 290],
         back: 180,
         neck: 180,
-        near: { knee: [440, 340], a: [566, 330], toeTurn: -84, u: 172, f: 182 },
-        far: { knee: [440, 240], a: [566, 250], toeTurn: -96, u: 188, f: 178 },
+        near: { knee: [440, 340], a: [566, 330], sole: 4, u: 172, f: 182 },
+        far: { knee: [440, 240], a: [566, 250], sole: -4, u: 188, f: 178 },
       },
       to: { back: 158, neck: 150, near: { u: 146, f: 158 }, far: { u: 160, f: 150 } },
     },
@@ -653,8 +657,8 @@ const STRETCHES = [
         neck: 180,
         sw: 1,
         turn: 0,
-        near: { knee: [492, 340], a: [600, 344], toeTurn: -86, u: -90, f: -90, ul: 0.3, fl: 0.3 },
-        far: { knee: [492, 280], a: [600, 276], toeTurn: -94, u: 200, f: 180, ul: 0.5, fl: 0.6 },
+        near: { knee: [492, 340], a: [600, 344], sole: 4, u: -90, f: -90, ul: 0.3, fl: 0.3 },
+        far: { knee: [492, 280], a: [600, 276], sole: -4, u: 200, f: 180, ul: 0.5, fl: 0.6 },
       },
       to: {
         back: 176,

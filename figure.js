@@ -222,6 +222,23 @@ const drawFigure = (() => {
       path(C.sole, "M-18 14H18C19 19 18 21 15 21H-15C-18 21-19 19-18 14Z", { transform }),
     ];
   };
+  // Trainer seen from below: the whole sole, for a foot that rests on its top. l.sole is the way the toes point.
+  const shoeSole = (l, sd) => {
+    const transform = `translate(${P(l.ankle)}) rotate(${n(l.sole)}) scale(1 ${sd})`;
+    return [
+      path(
+        C.shoe,
+        "M-13 0C-13-12-2-14 10-12C24-11 34-17 48-17C62-17 70-9 70 1C70 11 61 16 49 15C35 14 24 12 10 12C-2 13-13 11-13 0Z",
+        { transform },
+      ),
+      path(
+        C.sole,
+        "M-9 0C-9-9-1-10 10-8.5C24-7.5 34-13 48-13C59-13 66-7 66 1C66 8 59 12 49 11C35 10 24 8 10 8.5C-1 9-9 8-9 0Z",
+        { transform },
+      ),
+      path(EDGE[C.sole], "M36-10L38 9L41 9L39-10.5ZM45-11.5L47 10L50 10L48-11.5ZM0-7L1 7L4 7L3-7Z", { transform }),
+    ];
+  };
   const rim = (list) => [
     ...list
       .filter(([, a]) => !a.opacity)
@@ -231,16 +248,17 @@ const drawFigure = (() => {
       ]),
     ...list,
   ];
-  const leg = (l, far, f, front, sd) => {
+  const leg = (l, far, f, front, sd, shin) => {
     const dim = far && !front,
       s = dim ? C.skinFar : C.skin,
       c = dim ? C.shortsFar : C.shorts,
       b = front ? 0 : f * 6;
     const lower = [
         limb(s, l.knee, 16.5, l.ankle, 8.5, front ? 4 : b > 0 ? 0 : 8, front ? 4 : b > 0 ? 8 : 0),
-        ...(l.heel ? shoe(l, dim) : shoeFront(l, sd)),
+        ...(l.sole !== undefined ? shoeSole(l, sd) : l.heel ? shoe(l, dim) : shoeFront(l, sd)),
       ],
       upper = [limb(s, l.hip, 27, l.knee, 16.5, 2, 2), limb(c, l.hip, 30, mix(l.hip, l.knee, 0.58), 25, 2, 2, 1)];
+    if (shin) return lower;
     return rim(l.shinTop ? [...upper, ...lower] : [...lower, ...upper]);
   };
   // A mitten: a flat palm from the wrist running into long fingers, and a thumb. With no tip given, the hand carries on straight from the forearm.
@@ -287,7 +305,7 @@ const drawFigure = (() => {
     return [
       path(
         C.skin,
-        "M-22-4C-22-26-8-33 3-33C17-33 25-23 25-11C25-7 25-5 26-3C27.500 0 29 3 28.500 5C28 7 26 7 25.500 8.500C26 11 25 12 25 14C25 21 21 27 13 27C5 27-3 22-8 15C-16 12-22 6-22-4Z",
+        "M-22-4C-22-26-8-33 3-33C17-33 25-23 25-11C25-7 25-5 26-3C27.5 0 29 3 28.5 5C28 7 26 7 25.5 8.5C26 11 25 12 25 14C25 21 21 27 13 27C5 27-3 22-8 15C-16 12-22 6-22-4Z",
         { transform },
       ),
       path(
@@ -498,6 +516,7 @@ const drawFigure = (() => {
         far: () => arm(p.far, 1, 1, flat),
         farHook: () => hook(p.far, 1, 1),
         legs: () => (p.legOrder || ["near", "far"]).flatMap((k) => leg(p[k], k === "far", 1, 1, k === "far" ? -1 : 1)),
+        nearShin: () => leg(p.near, 0, 1, 1, 1, 1),
         feel,
       };
       for (const k of (p.order || "legs neck torso head feel near far").split(" ")) out.push(...parts[k]());
