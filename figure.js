@@ -248,7 +248,7 @@ const drawFigure = (() => {
       ]),
     ...list,
   ];
-  const leg = (l, far, f, front, sd, shin) => {
+  const leg = (l, far, f, front, sd, part) => {
     const dim = far && !front,
       s = dim ? C.skinFar : C.skin,
       c = dim ? C.shortsFar : C.shorts,
@@ -258,7 +258,7 @@ const drawFigure = (() => {
         ...(l.sole !== undefined ? shoeSole(l, sd) : l.heel ? shoe(l, dim) : shoeFront(l, sd)),
       ],
       upper = [limb(s, l.hip, 27, l.knee, 16.5, 2, 2), limb(c, l.hip, 30, mix(l.hip, l.knee, 0.58), 25, 2, 2, 1)];
-    if (shin) return lower;
+    if (part) return rim(part === "thigh" ? upper : lower);
     return rim(l.shinTop ? [...upper, ...lower] : [...lower, ...upper]);
   };
   // A mitten: a flat palm from the wrist running into long fingers, and a thumb. With no tip given, the hand carries on straight from the forearm.
@@ -508,6 +508,8 @@ const drawFigure = (() => {
           s(-0.06, 41 * w),
           s(-0.09, 27 * w),
         ]);
+      const legOf = (k, part) => leg(p[k], k === "far", 1, 1, k === "far" ? -1 : 1, part),
+        legs = (part) => (p.legOrder || ["near", "far"]).flatMap((k) => legOf(k, part));
       const parts = {
         neck: () => rim([neck]),
         torso: () => rim([torso]),
@@ -515,8 +517,10 @@ const drawFigure = (() => {
         near: () => arm(p.near, 0, 1, flat),
         far: () => arm(p.far, 1, 1, flat),
         farHook: () => hook(p.far, 1, 1),
-        legs: () => (p.legOrder || ["near", "far"]).flatMap((k) => leg(p[k], k === "far", 1, 1, k === "far" ? -1 : 1)),
-        nearShin: () => leg(p.near, 0, 1, 1, 1, 1),
+        legs: () => legs(),
+        thighs: () => legs("thigh"),
+        nearShin: () => legOf("near", "shin"),
+        farShin: () => legOf("far", "shin"),
         feel,
       };
       for (const k of (p.order || "legs neck torso head feel near far").split(" ")) out.push(...parts[k]());

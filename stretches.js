@@ -19,7 +19,7 @@
 //   A place is [x,y], or ['near.shin', how far along, pixels across] on a bone, or ['head',dx,dy] from a joint. Keep hands within arm's reach.
 //   feel: orange patches, [bone, how far along, pixels across, half length, half width]. push: the arrow, [joint, dx, dy, angle].
 //   scene: ['wall',x], ['wallLeft',x], ['door',half width], or ['above',x,y,width,height] for a mat seen from above.
-//   crop: a fixed picture frame. order, legOrder, armOrder, legTop, shinTop, feelOver: what is drawn on top of what. nearShin in order keeps the near shin above the patches.
+//   crop: a fixed picture frame. order, legOrder, armOrder, legTop, shinTop, feelOver: what is drawn on top of what. thighs, farShin and nearShin in order, in place of legs, put the shins above both thighs.
 //   otherSide and tweak: adjustments for the turn with the other leg or arm.
 
 // Starting points shared by several stretches.
@@ -92,34 +92,6 @@ const STRETCHES = [
         far: { knee: [470, 481], s: 180, foot: [160, 1], h: ["near.thigh", 0.45, 24], ek: -1 },
       },
       to: { hip: [470, 481, -153], back: -92 },
-    },
-  },
-  {
-    id: "couch-stretch",
-    part: "Legs",
-    title: "Couch stretch",
-    how: "Kneel with your back shin up a wall, squeeze that glute, and lift tall for 30 seconds each side.",
-    time: "30 each side",
-    place: "kneeling",
-    pose: {
-      alt: "Drawn figure kneeling with the back shin up a wall, lifting the chest upright",
-      scene: ["wallLeft", 356],
-      feel: [["near.thigh", 0.45, -16, 34, 8]],
-      push: ["sh", 62, 30, 0],
-      from: {
-        hip: [410, 481, -52],
-        back: -42,
-        neck: -40,
-        near: { knee: [410, 481], s: -110, foot: [-92, 1], h: ["far.thigh", 0.95, -22], ek: -1 },
-        far: { a: [578, 477], k: 1, foot: [0, 1], h: ["far.thigh", 0.9, -22], ek: -1 },
-      },
-      to: {
-        hip: [410, 481, -60],
-        back: -88,
-        neck: -82,
-        near: { h: ["far.thigh", 0.5, -26] },
-        far: { h: ["far.thigh", 0.55, -26] },
-      },
     },
   },
   {
@@ -395,28 +367,25 @@ const STRETCHES = [
     id: "lying-figure-four",
     part: "Hips",
     title: "Lying figure four",
-    how: "Lie back, rest one ankle on the other knee, and pull that thigh toward you for 30 seconds each side.",
+    how: "Lie back, cross one ankle over the other thigh, and pull that knee toward you with both hands for 30 seconds each side.",
     time: "30 each side",
     place: "back",
     pose: {
-      alt: "Drawn figure seen from above, lying on the back with one ankle on the other knee, pulling that thigh toward the chest",
+      alt: "Drawn figure seen from above, lying on the back with one ankle crossed over the other thigh, pulling that knee toward the chest with both hands",
       view: "front",
-      scene: ["above", 170, 130, 520, 340],
-      order: "neck torso head near far legs feel nearShin",
+      scene: ["above", 176, 134, 474, 336],
+      order: "neck torso head thighs feel farShin near far nearShin",
       legOrder: ["far", "near"],
       feel: [["near.thigh", 0.06, -20, 20, 8]],
-      push: ["far.ankle", 80, 60, 180],
+      push: ["far.ankle", 66, 74, 180],
       from: {
         hip: [450, 300],
         back: 180,
         neck: 180,
-        near: { shinTop: 1, knee: [498, 384], a: [492, 276], toeTurn: 176, h: ["far.thigh", 0.6, 14], ek: -1 },
-        far: { shinTop: 1, knee: [492, 280], a: [592, 280], toeTurn: -90, h: ["far.thigh", 0.6, -14], ek: 1 },
+        near: { knee: [448, 404], a: [410, 284], toeTurn: 170, h: ["far.shin", 0.13, 21], tip: -72, ek: -1 },
+        far: { knee: [438, 282], a: [546, 280], toeTurn: -90, h: ["far.shin", 0.2, -21], tip: 78, ek: 1 },
       },
-      to: {
-        near: { knee: [424, 392], a: [404, 284], h: ["far.thigh", 0.6, -12] },
-        far: { knee: [406, 286], a: [512, 282], h: ["far.thigh", 0.6, 12] },
-      },
+      to: { near: { knee: [406, 404], a: [361, 288] }, far: { knee: [388, 284], a: [496, 280] } },
     },
   },
   {
