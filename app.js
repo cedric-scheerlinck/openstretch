@@ -1,7 +1,6 @@
-// What the timer counts for one stretch. "30": hold for 30 seconds. "30 moving": keep moving slowly for 30 seconds. "15 x2": hold 15 seconds, twice.
-// With a second lean in its pose, the second time is that lean.
+// What the timer counts for one stretch. "30": hold for 30 seconds. "30 moving": keep moving slowly for 30 seconds.
+// A pose with a second lean holds that one too, straight after.
 // "each side" does it all twice, with the drawing using the other leg or arm the second time.
-const LET_GO = 3;
 // Seconds to get from one stretch into the next: a small move, a change in the same position, a new position, or getting up from the floor.
 // Two hamstring stretches in a row count as a new position, to let the muscle rest. Switching sides counts as moving from a stretch to itself.
 const MOVE = { small: 4, change: 6, big: 8, up: 10 };
@@ -13,20 +12,14 @@ const moveSecs = (a, b) => {
 };
 const planOf = (s) => {
   const { time } = s,
-    [, n, moving, x] = time.match(/^(\d+)( moving)?(?: x(\d+))?/),
+    [, n, moving] = time.match(/^(\d+)( moving)?/),
     two = time.endsWith("each side"),
-    reps = +x || 1,
+    reps = s.pose.second ? 2 : 1, // a second lean gets a hold of its own
     plan = [];
   for (let side = 0; side < (two ? 2 : 1); side++) {
     if (side) plan.push({ kind: "switch", secs: moveSecs(s, s), side });
     for (let r = 1; r <= reps; r++) {
-      if (r > 1)
-        plan.push({
-          ...(s.pose.second ? { kind: "lean", secs: MOVE.small } : { kind: "relax", secs: LET_GO }),
-          side,
-          r,
-          reps,
-        });
+      if (r > 1) plan.push({ kind: "lean", secs: MOVE.small, side, r, reps });
       plan.push({ kind: moving ? "move" : "hold", secs: +n, side, two, r, reps });
     }
   }
@@ -348,7 +341,7 @@ const swap = (i, way, quick) => {
     return;
   }
   if (!quick && !still()) {
-    if (turning?.[0] !== i) turning = [i, 0, loopAt(clock)];
+    if (turning?.[0] !== i) turning = [i, 0, seen[1]];
     turning[3] = way;
     return;
   }
@@ -371,6 +364,13 @@ const turn = (dt) => {
   was.animate({ opacity: [1, 0] }, { duration: 350 }).onfinish = () => was.remove();
 };
 const still = () => calm.matches || paintFigure.slow; // drawings hold still, for people who prefer that and on devices too slow to move them
+// What the person on screen does now is what you should be doing: move in once and stay there for a hold, and go in and out the rest of the time.
+const moment = () => {
+  if (still()) return { t: 1, arrow: 1 };
+  if (own && cur !== loaded) return seen[1]; // on the way out
+  const x = steps[k];
+  return cur === loaded && x.kind === "hold" ? enter(x.secs - left) : loopAt(clock);
+};
 // Slides off screen wait on their first side, in the pose they will start from, so nothing jumps as they come in.
 const rest = (i, now) => {
   if (!pics[i]) return;
@@ -430,7 +430,7 @@ const ring = () => play(chime);
 const wakeSound = () => {
   if (!ready) play("");
 };
-// Keep the screen on while the timer runs, where the browser allows it.
+// Keep the screen on while the timer runs, where the browser allows it. A phone that is saving power can say no or let go, so each step asks again.
 let lock = null,
   asking = false;
 const awake = async () => {
@@ -444,7 +444,10 @@ const awake = async () => {
   asking = true;
   try {
     lock = await navigator.wakeLock.request("screen");
-    lock.addEventListener("release", () => (lock = null));
+    lock.addEventListener("release", () => {
+      lock = null;
+      setTimeout(awake, 1000);
+    });
   } catch {}
   asking = false;
   if (!running) awake();
@@ -484,7 +487,6 @@ const draw = () => {
               move: "Keep moving",
               switch: "Switch sides",
               lean: "Switch lean",
-              relax: "Let go",
             }[x.kind],
   );
   put(
@@ -496,15 +498,13 @@ const draw = () => {
         : lead || fresh
           ? s.plan.some((p) => p.side)
             ? "Both sides"
-            : x.kind === "ready" && first.reps > 1
-              ? `${first.reps} times`
-              : ""
+            : ""
           : [side, rep].filter(Boolean).join(" · "),
   );
   $("left").style.transform =
     `scaleX(${!over && !fresh && (x.kind === "hold" || x.kind === "move") ? 1 - left / x.secs : 0})`;
   put($("play"), running ? "Pause timer" : fresh ? "Start timer" : over ? "Start again" : "Resume timer");
-  swap(loaded, over ? 0 : (x.side || 0) + (s.pose.second && x.r > 1 ? 2 : 0));
+  swap(loaded, over ? 0 : (x.side || 0) + (x.r > 1 ? 2 : 0));
 };
 // Set the timer to the start of stretch i. It keeps running when the timer itself moved on; moving by hand stops it until the next tap.
 function load(i, auto) {
@@ -531,6 +531,7 @@ const count = (dt) => {
   left -= dt;
   if (left <= 0) {
     if (sound && ["hold", "move"].includes(steps[k].kind)) ring();
+    awake();
     if (++k < steps.length) left += steps[k].secs;
     else {
       k--;
@@ -671,7 +672,7 @@ const tick = (now) => {
   if (turning) turn(dt);
   else {
     clock += Math.min(0.1, dt);
-    paint(cur, still() ? { t: 1, arrow: 1 } : loopAt(clock));
+    paint(cur, moment());
   }
   pace(dt * 1000, from);
   $("app").classList.toggle("plain", gl === null);

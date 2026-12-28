@@ -13,7 +13,7 @@ A static web app: no server, no build step, no dependencies. Keep it that way, a
 
 - To add a stretch, copy the entry closest to it in `stretches.js` and change it. The 3D figure is drawn from the pose, so every stretch keeps the same style.
 - The floor stretches come first (Legs, Hips, Back), then the standing ones (Standing, Arms, Neck), so people get up only once. Put a new stretch on its side of that line, next to one in the same position. Its `place` and `near` set how long people get to move into it: 4, 6 or 8 seconds, and 10 to get up from the floor (`MOVE` in `app.js`). It is better to be ready a second early than late.
-- Two leans in one leg position are one stretch: give the pose a `second` and put `x2` in `time`, as in 90/90 hips. It counts as one stretch everywhere.
+- Two leans in one leg position are one stretch: give the pose a `second`, as in 90/90 hips. It counts as one stretch everywhere.
 - Don't count repetitions for people. A stretch is one hold, or slow movement at their own pace, for one plain time.
 - After changing a pose, look at the start, the middle, the full stretch and the other side. Limbs should not jump or pass through each other, and hands should stay within arm's reach.
 - A hand or forearm that would sink into the body is moved out to its surface, and the fingers bend until they touch (`keepOn` in `figure.js`). Place hands close to where they belong; it does the last bit.

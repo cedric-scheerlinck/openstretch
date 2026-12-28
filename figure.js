@@ -247,7 +247,10 @@ const keepOn = (poses) => {
     });
     if (round < 6) (smooth("move"), smooth("turn"));
   }
+  const free = keep.map((q) => q.map((a) => a.bends));
   (smooth("move"), smooth("turn"), smooth("bends"));
+  // fingers may open a moment early, but never close early: that would push them in
+  keep.forEach((q, i) => q.forEach((a, j) => (a.bends = a.bends.map((c, n) => Math.min(c, free[i][j][n])))));
   return keep;
 };
 const solve = (p) => {
@@ -316,6 +319,7 @@ const solve = (p) => {
       v = h.slice(1);
     if (side === "head") return add(add(add(skull, head.f, v[0]), head.u, v[1]), head.r, v[2]);
     if (part === "elbow") return add(arms[j].el, v);
+    if (part === "hand") return inHand(arms[j], v);
     const l = legs[j];
     if (part === "foot") return add(add(add(l.ankle, l.out, v[0]), l.top, v[1]), l.toe, v[2]);
     return part === "thigh"
@@ -325,14 +329,15 @@ const solve = (p) => {
   const arm = (s, j) => {
     const sd = j ? -1 : 1;
     let sh = add(add(neck, chest.u, -0.064), chest.r, 0.154 * sd);
-    const to = s.grab ? mix(place(s.grab[0]), place(s.grab[1]), s.grab[2]) : place(s.hand),
-      way = unit(s.swing || sub(to, sh)),
+    let to = s.grab ? mix(place(s.grab[0]), place(s.grab[1]), s.grab[2]) : place(s.hand);
+    if (s.aside) to = add(to, legs[+/left/.test(s.grab[1][0])].out, s.aside);
+    const way = unit(s.swing || sub(to, sh)),
       high = Math.max(0, dot(way, chest.u));
     // the shoulder goes along with the arm
     sh = add(add(add(sh, chest.u, 0.055 * high), chest.r, -0.03 * sd * high), chest.f, 0.045 * dot(way, chest.f));
     const aim = s.swing ? add(sh, s.swing) : to,
       foot = /foot/.test(s.hand[0]) && legs[+/left/.test(s.hand[0])], // a hand that holds a foot turns with it
-      f = foot ? mul(foot.top, -1) : unit(s.fingers || sub(aim, sh)),
+      f = foot ? mul(foot.top, s.hand[2] < -0.04 ? 1 : -1) : unit(s.fingers || sub(aim, sh)),
       palm = foot ? mul(foot.out, -1) : square(s.palm, f),
       h = {
         sh,
@@ -353,11 +358,11 @@ const solve = (p) => {
       wr: l.end,
       bends: fix?.bends.slice(0, 4) || Array(4).fill(h.grip[0]),
       thumbBend: fix ? fix.bends[4] : h.grip[0],
-      hold: s.grab ? held(s.grab[0]) * (1 - s.grab[2]) + held(s.grab[1]) * s.grab[2] : held(s.hand),
+      hold: s.aside ? 0 : s.grab ? held(s.grab[0]) * (1 - s.grab[2]) + held(s.grab[1]) * s.grab[2] : held(s.hand),
       short: Math.hypot(...sub(l.end, to2)),
     };
   };
-  const first = +/elbow/.test(p.right.hand + p.right.grab); // an arm that is held comes before the one that holds it
+  const first = +/elbow|hand/.test(p.right.hand + p.right.grab); // an arm that is held comes before the one that holds it
   arm(sides[first], first);
   arm(sides[1 - first], 1 - first);
   return { hip, waist, ribs, neck, skull, pelvis, chest, head, legs, arms };
@@ -418,6 +423,11 @@ const poseOf = (P, x) => {
     // so does the foot it holds
     if (/foot/.test(h[0][0])) o[s].ankle = add(P.arms[0][j].sh, round("ankle"));
     if (h[0].every((v, i) => v === h[1][i]) || h.every((q) => typeof q[0] === "number" && q[1] < 0.06)) return;
+    // One that reaches for a foot comes in beside it, and turns and closes only when it is there.
+    if (/foot/.test(h[1][0])) {
+      for (const k of ["fingers", "palm", "curl"]) o[s][k] = blend(a[s][k], b[s][k], t ** 5);
+      o[s].aside = 0.07 * t * (1 - t ** 8) * Math.sign(h[1][1]);
+    }
     if (h.some((q) => typeof q[0] === "string")) return (o[s].grab = [...h, t]);
     o[s].swing = round("hand");
   });
@@ -428,7 +438,7 @@ const swapSides = { right: "left", left: "right" };
 const flip = (v) =>
   Array.isArray(v)
     ? typeof v[0] === "string"
-      ? [v[0].replace(/right|left/, (s) => swapSides[s]), v[1], v[2], /foot/.test(v[0]) ? v[3] : -v[3]]
+      ? [v[0].replace(/right|left/, (s) => swapSides[s]), v[1], v[2], /foot|hand/.test(v[0]) ? v[3] : -v[3]]
       : v.map((x, i) => (i % 3 === 2 && x ? -x : x))
     : v && typeof v === "object"
       ? Object.fromEntries(Object.entries(v).map(([k, x]) => [swapSides[k] || k, flip(x)]))
@@ -1074,3 +1084,4 @@ const loopAt = (sec) => {
   s -= h;
   return { t: Math.max(0, 1 - s / o), arrow: 0 };
 };
+const enter = (sec) => loopAt(Math.min(sec, LOOP[0] + 0.5)); // the start of a loop, without the way back
