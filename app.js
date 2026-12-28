@@ -853,29 +853,52 @@ $("menu").onclose = () => {
   if (!cur || !picks.minutes || S.length === 2) deal();
   build(at);
 };
-// Get the app: puts the page on the home screen, from phones and tablets only. Android gives the page its own install box to open; Apple only lets it say how.
-const apple = "standalone" in navigator && navigator.maxTouchPoints > 1,
-  added = navigator.standalone || matchMedia("(display-mode:standalone)").matches;
-let install;
-$("get").hidden = !apple || added;
-const inApp = !/Safari/.test(navigator.userAgent); // the browser inside another app
-$("steps").hidden = inApp;
-$("brief").hidden = inApp || !apple;
-$("safari").hidden = !inApp;
+// Get the app: puts the page on the home screen, from phones and tablets only. Some Android browsers give the page an install box to open; the others, and Apple, only let it say how.
+// The browser inside another app, like Facebook or TikTok, can't do it, so there the button opens the page in the real one, which then says how.
+const ua = navigator.userAgent,
+  apple = "standalone" in navigator && navigator.maxTouchPoints > 1,
+  android = finger.matches && /Android/.test(ua),
+  // Such a browser also has no sharing (Android) or no offline part (iPhone). The Safari and Chrome views that some apps open links in have both, and can add the page themselves.
+  inApp = /FBA[NV]|FB_IAB|MetaIAB|Instagram|; wv\)/.test(ua) || !((android ? "share" : "serviceWorker") in navigator),
+  added = navigator.standalone || matchMedia("(display-mode:standalone)").matches,
+  LIVE = "www.cedricscheerlinck.com/openstretch/?get",
+  real = android
+    ? `intent://${LIVE}#Intent;scheme=https;end`
+    : /Instagram/.test(ua)
+      ? "instagram://extbrowser/?url=" + encodeURIComponent("https://" + LIVE)
+      : "x-safari-https://" + LIVE;
+let install; // Android's box, when the browser has one ready
+const getting = () => {
+  $("get").hidden = added || !(apple || android);
+  $("ios").hidden = !apple || inApp;
+  $("android").hidden = !android || inApp || !!install;
+  $("now").hidden = !inApp && !install;
+  $("now").textContent = install ? "Install" : android ? "Open in your browser" : "Open in Safari";
+  $("stuck").hidden = !inApp;
+  $("why").hidden = $("source").hidden = !!install; // then it is only the button
+};
+getting();
+if (/CriOS/.test(ua)) $("where").textContent = ", next to the address";
 addEventListener("beforeinstallprompt", (e) => {
-  if (!finger.matches) return;
+  if (!android) return;
   e.preventDefault();
   install = e;
-  $("get").hidden = false;
+  getting();
 });
 addEventListener("appinstalled", () => ($("get").hidden = true));
+const now = () => {
+  if (!install) return (location.href = real);
+  $("how").close();
+  install.prompt();
+  install = null; // it opens once; the browser sends another if it can be asked again
+  getting();
+};
+$("now").onclick = now;
 $("get").onclick = () => {
   menu();
   pause();
-  if (!install) return $("how").showModal();
-  install.prompt();
-  install = null; // it opens once; the browser sends another if it can be asked again
-  $("get").hidden = true;
+  if (!install) $("how").showModal();
+  if (install || inApp) now();
 };
 // The code that someone beside you can scan. A tap anywhere closes it.
 $("share").onclick = () => $("qr").showModal();
@@ -894,6 +917,9 @@ $("groups").innerHTML = [
   )
   .join("");
 home();
+// Sent here from inside another app to get the app: say how. Android first gets a moment to have its box ready, which only a tap can open.
+if (location.search === "?get" && !$("get").hidden && !inApp)
+  setTimeout(() => cur || $("how").open || $("how").showModal(), android ? 1500 : 0);
 // A link that ends in a stretch's id, like #cat-cow, opens at that one.
 if (ALL.some((s) => "#" + s.id === location.hash)) {
   today = ALL;

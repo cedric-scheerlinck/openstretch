@@ -10,16 +10,19 @@
     <meta property="og:image" content="https://www.cedricscheerlinck.com/openstretch/preview-2.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="OpenStretch: Guided stretching, hands-free. A phone showing the side bend." />
+    <meta
+      property="og:image:alt"
+      content="OpenStretch: Guided stretching, hands-free. A phone showing the side bend."
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0e1430" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="icon" href="icon.png?v=18" />
-    <link rel="apple-touch-icon" href="icon.png?v=18" />
+    <link rel="icon" href="icon.png?v=19" />
+    <link rel="apple-touch-icon" href="icon.png?v=19" />
     <!-- Raise every v= on this page by one with each release, so a phone never runs new and old files together. -->
-    <link rel="stylesheet" href="style.css?v=18" />
+    <link rel="stylesheet" href="style.css?v=19" />
   </head>
   <body>
     <div id="edge"></div>
@@ -69,32 +72,11 @@
         <section class="slide" aria-label="Start">
           <form id="picks">
             <div id="groups"></div>
-            <!-- On phones, in the browser only. A tap opens the steps in full. -->
-            <button type="button" id="get" hidden>
-              <b>Get the app</b
-              ><span id="brief"
-                >: tap
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 15V3M8 7l4-4 4 4M8 10.500H5.500V21h13V10.500H16" />
-                </svg>
-                Share, then
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    d="M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4ZM12 8.500v7M8.500 12h7"
-                  />
-                </svg>
-                Add to Home Screen</span
-              >
-            </button>
+            <!-- On phones, in the browser only. -->
+            <button type="button" id="get" hidden>Get the app</button>
             <!-- And on a computer, the code. -->
             <a id="code" href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener"
-              ><svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 8v8M18 9c0 4-3 5-6 5s-6 .500-6 2" />
-                <circle cx="6" cy="5.500" r="2.500" />
-                <circle cx="6" cy="18.500" r="2.500" />
-                <circle cx="18" cy="6.500" r="2.500" />
-              </svg>
-              Open source on GitHub</a
+              >Open source on GitHub</a
             >
           </form>
         </section>
@@ -132,18 +114,21 @@
     <dialog id="how" aria-label="Get the app">
       <div>
         <b tabindex="-1" autofocus>Get the app</b>
-        <p>Put it on your home screen. It opens full screen and works offline.</p>
-        <ol id="steps">
+        <p id="why">Put it on your home screen. It opens full screen and works offline.</p>
+        <ol id="ios" hidden>
           <li>
             Tap
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 15V3M8 7l4-4 4 4M8 10.500H5.500V21h13V10.500H16" />
             </svg>
-            <b>Share</b>. It may be behind
-            <svg viewBox="0 0 24 24" role="img" aria-label="the button with three lines">
-              <path d="M4 7h16M4 12h16M4 17h9" />
-            </svg>
-            or <b>•••</b>.
+            <b>Share</b
+            ><span id="where"
+              >. It may be behind
+              <svg viewBox="0 0 24 24" role="img" aria-label="the button with three lines">
+                <path d="M4 7h16M4 12h16M4 17h9" />
+              </svg>
+              or <b>•••</b></span
+            >.
           </li>
           <li>
             Tap
@@ -153,20 +138,22 @@
             <b>Add to Home Screen</b>. It may be under <b>View More</b>.
           </li>
         </ol>
-        <!-- Shown instead of the steps inside other apps, like Instagram. Apple doesn't promise that the link works, so there is a way without it. -->
-        <div id="safari" hidden>
-          <a href="x-safari-https://www.cedricscheerlinck.com/openstretch/">Open in Safari</a>
-          If nothing happens, use the app's <b>•••</b> menu to open it in your browser.
-        </div>
-        <a href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener"
+        <ol id="android" hidden>
+          <li>Open the browser's menu, <b>⋮</b> or <b>≡</b>.</li>
+          <li>Tap <b>Install</b> or <b>Add to Home screen</b>. It may be under <b>Add page to</b>.</li>
+        </ol>
+        <button id="now" hidden></button>
+        <!-- The browser inside another app, like Facebook, can't do it. No app promises that the button works, so there is a way without it. -->
+        <p id="stuck" hidden>Or tap <b>•••</b> and open it in your browser.</p>
+        <a id="source" href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener"
           >Open source on GitHub</a
         >
       </div>
     </dialog>
-    <script src="stretches.js?v=18"></script>
-    <script src="figure.js?v=18"></script>
-    <script src="chimes.js?v=18"></script>
-    <script src="mix.js?v=18"></script>
-    <script src="app.js?v=18"></script>
+    <script src="stretches.js?v=19"></script>
+    <script src="figure.js?v=19"></script>
+    <script src="chimes.js?v=19"></script>
+    <script src="mix.js?v=19"></script>
+    <script src="app.js?v=19"></script>
   </body>
 </html>

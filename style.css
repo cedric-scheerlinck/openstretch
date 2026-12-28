@@ -330,25 +330,19 @@ dialog::backdrop {
 #how li {
   margin: 0 0 10px;
 }
-#how li b,
-#safari b {
+#how :is(li, p) b {
   font-size: inherit;
 }
-#safari {
-  font-size: 15px;
-  color: var(--soft);
-}
-#how #safari a {
-  margin: 0 0 12px;
+#now:not([hidden]) {
+  display: block;
+  width: 100%;
+  margin: 14px 0;
   border-radius: 99px;
   background: var(--mat);
   color: var(--on);
-  font-size: 18px;
   font-weight: 600;
-  text-align: center;
-  text-decoration: none;
 }
-#how a {
+#how a:not([hidden]) {
   display: block;
   margin: 4px 0 -12px;
   font-size: 15px;
@@ -626,34 +620,17 @@ body:has(#menu[open]) #choose {
 #code {
   width: 100%;
   margin-top: 10px;
-  padding: 4px 0;
-  font-size: 17px;
-  line-height: 1.45;
-  color: var(--soft);
-  text-wrap: balance;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 44px;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--mat);
 }
 #code {
   display: none;
-  color: var(--mat);
-  font-weight: 600;
-  line-height: 36px;
-  text-align: center;
-  text-decoration: none;
-}
-#get b {
-  color: var(--mat);
-  font-weight: 600;
-}
-#get svg,
-#code svg {
-  width: 19px;
-  height: 19px;
-  vertical-align: -4px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 /* Shorter screens pack it closer. */
 @container (max-height: 719px) {
@@ -677,10 +654,7 @@ body:has(#menu[open]) #choose {
   #get,
   #code {
     margin-top: 2px;
-    font-size: 16px;
-  }
-  #get {
-    line-height: 1.35;
+    font-size: 19px;
   }
 }
 /* On the shortest ones the names move to the left. */
@@ -704,7 +678,7 @@ body:has(#menu[open]) #choose {
     font-size: min(19px, 4.7cqw);
   }
 }
-/* The very shortest say only "Get the app". */
+/* The very shortest pack it closest. */
 @container (max-height: 479px) {
   #deck > :first-child {
     --row: 44px;
@@ -714,9 +688,6 @@ body:has(#menu[open]) #choose {
   }
   #groups > div {
     padding: 4px 6px;
-  }
-  #brief {
-    display: none;
   }
 }
 /* A phone on its side has the panels next to each other. */
@@ -737,9 +708,6 @@ body:has(#menu[open]) #choose {
   }
   #picks label {
     font-size: 16px;
-  }
-  #brief {
-    display: inline;
   }
 }
 /* Sharing and the list of all stretches are on the start card only. */
