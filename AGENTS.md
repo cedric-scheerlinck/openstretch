@@ -12,7 +12,9 @@ A static web app: no server, no build step, no dependencies. Keep it that way, a
 | Times on the start card                                 | `TIMES` in `app.js`                                                                          |
 | End-of-hold chimes                                      | `CHIMES` in `chimes.js`                                                                      |
 | Timer, gaps between stretches, swipes, keys, chime menu | `app.js`                                                                                     |
-| Name and icon                                           | the first lines of `index.html`, `manifest.webmanifest`, `README.md`, `icon.png` (512 x 512) |
+| Name                                                    | the first lines of `index.html`, `manifest.webmanifest`, `README.md`                         |
+| Icon                                                    | `icon.png` and `icon-android.png` (smaller figure, as Android crops to a circle), 512 x 512  |
+| Picture on shared links                                 | `preview.jpg`, 1200 x 630, under a new name, and the `og:image` lines in `index.html`        |
 
 - To add a stretch, copy the entry closest to it in `stretches.js` and change it. The 3D figure is drawn from the pose, so every stretch keeps the same style.
 - The floor stretches come first (Legs, Hips, Back), then the standing ones (Standing, Arms, Neck), so people get up only once. Put a new stretch on its side of that line, next to one in the same position. Its `place` and `near` set how long people get to move into it: 4, 6 or 8 seconds, and 10 to get up from the floor (`MOVE` in `app.js`). It is better to be ready a second early than late.
