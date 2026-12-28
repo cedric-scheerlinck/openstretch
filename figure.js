@@ -317,6 +317,7 @@ const solve = (p) => {
     if (side === "head") return add(add(add(skull, head.f, v[0]), head.u, v[1]), head.r, v[2]);
     if (part === "elbow") return add(arms[j].el, v);
     const l = legs[j];
+    if (part === "foot") return add(add(add(l.ankle, l.out, v[0]), l.top, v[1]), l.toe, v[2]);
     return part === "thigh"
       ? add(add(add(l.thigh, unit(sub(l.knee, l.hip)), v[0]), l.kneecap, v[1]), [0, 0, v[2]])
       : add(l[part], v);
@@ -330,8 +331,9 @@ const solve = (p) => {
     // the shoulder goes along with the arm
     sh = add(add(add(sh, chest.u, 0.055 * high), chest.r, -0.03 * sd * high), chest.f, 0.045 * dot(way, chest.f));
     const aim = s.swing ? add(sh, s.swing) : to,
-      f = unit(s.fingers || sub(aim, sh)),
-      palm = square(s.palm, f),
+      foot = /foot/.test(s.hand[0]) && legs[+/left/.test(s.hand[0])], // a hand that holds a foot turns with it
+      f = foot ? mul(foot.top, -1) : unit(s.fingers || sub(aim, sh)),
+      palm = foot ? mul(foot.out, -1) : square(s.palm, f),
       h = {
         sh,
         wr: aim,
@@ -402,6 +404,7 @@ const poseAt = (P, x) => {
   );
   return p;
 };
+const swing = (u, v, t) => mul(unit(mix(unit(u), unit(v), t)), Math.hypot(...u) * (1 - t) + Math.hypot(...v) * t);
 const poseOf = (P, x) => {
   const [a, b] = endsOf(P),
     o = {};
@@ -409,12 +412,14 @@ const poseOf = (P, x) => {
   // A hand that moves freely swings round its shoulder; one on the floor slides along it.
   P.arms ??= [solve(a).arms, solve(b).arms];
   ["right", "left"].forEach((s, j) => {
-    const h = [a[s].hand, b[s].hand];
+    const h = [a[s].hand, b[s].hand],
+      t = ease(x / 0.88),
+      round = (k) => swing(...[a, b].map((q, i) => sub(q[s][k], P.arms[i][j].sh)), t);
+    // so does the foot it holds
+    if (/foot/.test(h[0][0])) o[s].ankle = add(P.arms[0][j].sh, round("ankle"));
     if (h[0].every((v, i) => v === h[1][i]) || h.every((q) => typeof q[0] === "number" && q[1] < 0.06)) return;
-    if (h.some((q) => typeof q[0] === "string")) return (o[s].grab = [...h, ease(x / 0.88)]);
-    const [u, v] = h.map((q, i) => sub(q, P.arms[i][j].sh)),
-      t = ease(x / 0.88);
-    o[s].swing = mul(unit(mix(unit(u), unit(v), t)), Math.hypot(...u) * (1 - t) + Math.hypot(...v) * t);
+    if (h.some((q) => typeof q[0] === "string")) return (o[s].grab = [...h, t]);
+    o[s].swing = round("hand");
   });
   return o;
 };
@@ -423,7 +428,7 @@ const swapSides = { right: "left", left: "right" };
 const flip = (v) =>
   Array.isArray(v)
     ? typeof v[0] === "string"
-      ? [v[0].replace(/right|left/, (s) => swapSides[s]), v[1], v[2], -v[3]]
+      ? [v[0].replace(/right|left/, (s) => swapSides[s]), v[1], v[2], /foot/.test(v[0]) ? v[3] : -v[3]]
       : v.map((x, i) => (i % 3 === 2 && x ? -x : x))
     : v && typeof v === "object"
       ? Object.fromEntries(Object.entries(v).map(([k, x]) => [swapSides[k] || k, flip(x)]))
@@ -431,6 +436,7 @@ const flip = (v) =>
 const otherOf = (P) =>
   (P.other ??= {
     ...P,
+    first: P.first || P,
     ends: null,
     arms: null,
     keep: null,
@@ -440,6 +446,21 @@ const otherOf = (P) =>
     walls: P.walls?.map((w) => [w[0], w[1], -w[2], w[3], w[4], w[5]]),
     feel: P.feel.replace(/right|left/g, (s) => swapSides[s]),
   });
+// The second lean of a stretch that has one.
+const secondOf = (P) => {
+  const { from = {}, ...rest } = P.second,
+    legs = Object.fromEntries(["right", "left"].map((s) => [s, { ...P.from[s], ...from[s] }]));
+  return (P.lean2 ??= {
+    ...P,
+    ...rest,
+    first: P,
+    from: { ...P.from, ...from, ...legs },
+    ends: null,
+    arms: null,
+    keep: null,
+    other: null,
+  });
+};
 
 // Where a stretch is felt: the ends of a line along the muscle, then how wide it glows.
 const along = (a, b, from, to, out, k) => [add(mix(a, b, from), out, k), add(mix(a, b, to), out, k)];
@@ -608,13 +629,15 @@ float shirts(vec3 p){
   vec3 u=normalize(pu+cu),a=in3(p-ribs,cr,cu,cf),c=in3(p-hip,pr,pu,pf);
   float b=join(egg(a-vec3(0,.02,-.004),vec3(.158,.18,.112)),egg(in3(p-waist,normalize(pr+cr),u,normalize(pf+cf)),vec3(.134,.15,.1)),.09),t=9.;
   b=join(b,egg(c-vec3(0,.055,.004),vec3(.156,.125,.113)),.09);
-  b=join(b,egg(vec3(abs(a.x)-.062,a.y-.05,a.z-.058),vec3(.075,.052,.04)),.06);
   b=join(b,capsule(p,mix(sh[0],sh[1],.1)-cu*.004,mix(sh[1],sh[0],.1)-cu*.004,.052),.085);
   b=join(b,cone(p,neck-cu*.045,neck+cu*.02,.086,.05),.075);
   for(int i=0;i<2;i++){
     vec3 d=normalize(el[i]-sh[i]);float v=cone(p,sh[i],sh[i]+d*.19,.0605,.0595);
     if(part.x==9)v=cut(v,dot(sh[i]+d*.11-p,d),.01); // the net of the chest stops short of the sleeve's edge
-    t=join(t,v,.045);}
+    t=join(t,v,.045);
+    // under a raised arm, the side of the chest runs up into the sleeve
+    float g=smoothstep(-.3,.5,dot(d,cu)),r=.06*g;
+    if(g>0.)b=join(b,cone(p,ribs+cr*(i==0?.095:-.095)-cu*.05,sh[i]+d*.03,r*.75,r),.08*g+.001);}
   return join(b,t,.045);}
 float pants(vec3 p){
   vec3 c=in3(p-hip,pr,pu,pf);float o=9.;
@@ -900,7 +923,7 @@ const lay = ([net, piece, sides = 1, each = 1]) => {
     }
 };
 
-// Where the camera stands: far enough for the whole movement, on both sides, to fit the picture.
+// Where the camera stands: far enough for the whole movement, on both sides and with both leans, to fit the picture.
 const AWAY = 9;
 const viewOf = (P, wide) => {
   if (P.shot?.wide === wide) return P.shot;
@@ -916,7 +939,9 @@ const viewOf = (P, wide) => {
         hi[i] = Math.max(hi[i], dot(p, a) + pad);
       }),
     floor = [];
-  for (const Q of P.feel.match(/right|left/) ? [P, otherOf(P)] : [P])
+  const first = P.first || P,
+    leans = first.second ? [first, secondOf(first)] : [first];
+  for (const Q of leans.flatMap((Q) => (Q.feel.match(/right|left/) ? [Q, otherOf(Q)] : [Q])))
     for (const x of [0, 0.35, 0.5, 0.65, 1]) {
       const b = solve(poseAt(Q, x));
       fit(b.skull, 0.17);

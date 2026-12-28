@@ -1,11 +1,16 @@
 // What the timer counts for one stretch. "30": hold for 30 seconds. "30 moving": keep moving slowly for 30 seconds. "15 x2": hold 15 seconds, twice.
+// With a second lean in its pose, the second time is that lean.
 // "each side" does it all twice, with the drawing using the other leg or arm the second time.
 const LET_GO = 3;
-// Seconds to get from one stretch into the next, by how much the body moves: only the arms, the head or a small shift; the legs too;
-// or lying down, rolling over or getting up. Switching sides counts as moving from a stretch to itself.
-const MOVE = { small: 4, legs: 6, big: 8 },
-  height = (s) => (s.place === "sitting" ? "kneeling" : s.place), // between kneeling and sitting only the legs move
-  moveSecs = (a, b) => (height(a) !== height(b) ? MOVE.big : a.legs && a.legs === b.legs ? MOVE.small : MOVE.legs);
+// Seconds to get from one stretch into the next: a small move, a change in the same position, a new position, or getting up from the floor.
+// Two hamstring stretches in a row count as a new position, to let the muscle rest. Switching sides counts as moving from a stretch to itself.
+const MOVE = { small: 4, change: 6, big: 8, up: 10 };
+const moveSecs = (a, b) => {
+  const tired = a !== b && [a, b].every((s) => s.pose.feel.includes("hamstring"));
+  if (!a.pose.stand && b.pose.stand) return MOVE.up;
+  if (a.place !== b.place || tired) return MOVE.big;
+  return a.near && a.near === b.near ? MOVE.small : MOVE.change;
+};
 const planOf = (s) => {
   const { time } = s,
     [, n, moving, x] = time.match(/^(\d+)( moving)?(?: x(\d+))?/),
@@ -15,7 +20,13 @@ const planOf = (s) => {
   for (let side = 0; side < (two ? 2 : 1); side++) {
     if (side) plan.push({ kind: "switch", secs: moveSecs(s, s), side });
     for (let r = 1; r <= reps; r++) {
-      if (r > 1) plan.push({ kind: "relax", secs: LET_GO, side, r, reps });
+      if (r > 1)
+        plan.push({
+          ...(s.pose.second ? { kind: "lean", secs: MOVE.small } : { kind: "relax", secs: LET_GO }),
+          side,
+          r,
+          reps,
+        });
       plan.push({ kind: moving ? "move" : "hold", secs: +n, side, two, r, reps });
     }
   }
@@ -36,7 +47,7 @@ try {
 } catch {}
 // Put the shown stretches on the page, opening at the given one, or at the one that has taken its place.
 const build = (id) => {
-  others.clear();
+  ways = [];
   turning = null;
   S = ALL.filter((s) => !hidden.has(s.id));
   parts = [...new Set(S.map((s) => s.part))];
@@ -297,17 +308,19 @@ new ResizeObserver(() => {
   if (cur >= 0) go(own ? loaded : cur, true);
 }).observe(deck);
 // Only the slide on screen moves, and only it and its neighbors hold a picture, to spare the phone's memory.
-const others = new Set(), // the slides now drawn on their other side
-  due = new Map(); // pictures still to draw: one is drawn per frame, so the page keeps moving
+let ways = []; // how each slide is drawn now: 0 the usual way, 1 on the other side, and 2 more for the second lean
+const due = new Map(); // pictures still to draw: one is drawn per frame, so the page keeps moving
 let seen; // the slide drawn live, and how
 const paint = (i, f, live = i === cur) => {
   if (!pics[i]) return;
-  const P = S[i].pose;
+  const way = ways[i] || 0,
+    lean = way > 1 ? secondOf(S[i].pose) : S[i].pose,
+    P = way % 2 ? otherOf(lean) : lean;
   if (live) {
     if (seen && seen[0] !== i && pics[seen[0]]?.nextSibling === stage) paint(...seen, false); // the slide left behind keeps what it showed
     seen = [i, f];
   }
-  if (paintFigure(pics[i], others.has(i) ? otherOf(P) : P, f.t, f.arrow, live)) due.delete(i);
+  if (paintFigure(pics[i], P, f.t, f.arrow, live)) due.delete(i);
   else if (!live) due.set(i, f);
 };
 const near = (again) =>
@@ -326,28 +339,30 @@ const copyOf = (c) => {
   return copy;
 };
 // Change sides the way a person does: come out of the stretch, swap the leg or arm in use, and go back in. The two sides fade across, so nobody turns around.
-let turning = null; // [slide, seconds since, how deep the stretch was]
-const swap = (i, other, quick) => {
+// A second lean starts the same way, with the legs where they are.
+let turning = null; // [slide, seconds since, how deep the stretch was, the way it goes to]
+const swap = (i, way, quick) => {
   if (!pics[i]) return;
-  if (others.has(i) === other) {
+  if ((ways[i] || 0) === way) {
     if (quick || turning?.[0] === i) turning = null;
     return;
   }
   if (!quick && !still()) {
     if (turning?.[0] !== i) turning = [i, 0, loopAt(clock)];
+    turning[3] = way;
     return;
   }
   turning = null;
-  others[other ? "add" : "delete"](i);
+  ways[i] = way;
 };
 const turn = (dt) => {
-  const [i, , f] = turning,
+  const [i, , f, way] = turning,
     u = Math.min(1, (turning[1] += dt) / 0.8);
   paint(i, { t: f.t * (1 - u * u * (3 - 2 * u)), arrow: f.arrow * (1 - u) });
   if (u < 1) return;
   paint(i, { t: 0, arrow: 0 }, false);
   const was = copyOf(pics[i]);
-  swap(i, !others.has(i), true);
+  swap(i, way, true);
   clock = 0;
   paint(i, loopAt(0));
   was.classList.add("was");
@@ -359,7 +374,7 @@ const still = () => calm.matches || paintFigure.slow; // drawings hold still, fo
 // Slides off screen wait on their first side, in the pose they will start from, so nothing jumps as they come in.
 const rest = (i, now) => {
   if (!pics[i]) return;
-  swap(i, false, true);
+  swap(i, 0, true);
   const f = still() ? { t: 1, arrow: 1 } : loopAt(0);
   if (now) paint(i, f);
   else due.set(i, f);
@@ -463,7 +478,14 @@ const draw = () => {
         ? tap() + " to start"
         : !running
           ? "Paused"
-          : { ready: "Get ready", hold: "Hold", move: "Keep moving", switch: "Switch sides", relax: "Let go" }[x.kind],
+          : {
+              ready: "Get ready",
+              hold: "Hold",
+              move: "Keep moving",
+              switch: "Switch sides",
+              lean: "Switch lean",
+              relax: "Let go",
+            }[x.kind],
   );
   put(
     $("sub"),
@@ -482,7 +504,7 @@ const draw = () => {
   $("left").style.transform =
     `scaleX(${!over && !fresh && (x.kind === "hold" || x.kind === "move") ? 1 - left / x.secs : 0})`;
   put($("play"), running ? "Pause timer" : fresh ? "Start timer" : over ? "Start again" : "Resume timer");
-  swap(loaded, !!x.side && !over);
+  swap(loaded, over ? 0 : (x.side || 0) + (s.pose.second && x.r > 1 ? 2 : 0));
 };
 // Set the timer to the start of stretch i. It keeps running when the timer itself moved on; moving by hand stops it until the next tap.
 function load(i, auto) {

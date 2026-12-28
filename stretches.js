@@ -3,9 +3,12 @@
 // part: the section it is listed under. The floor stretches come first and the standing ones after, so people get up only once.
 // time: "30" holds for 30 seconds, "30 moving" keeps moving slowly for 30 seconds, "15 x2" holds 15 seconds twice, and "each side" after any
 // of them does it on both sides. Keep it in step with the sentence in how.
-// place: standing, kneeling, sitting, back or front (lying on it).
-// legs: a name shared by the stretches with the legs in the same spot. Leave it out when no other has them there, or when they change with the side.
-//   place and legs set the time to get into a stretch: 4 seconds with the same legs, 6 when the legs move, 8 to lie down, roll over or get up.
+// place: where the body is, in a few words, like "kneeling", "back" (lying on it) or "at a wall". Neighbors with the same words are in the same position.
+// near: a name shared by neighbors that are only a small move apart: the arms, the head or a slight shift. Leave it out when a leg moves, also when
+//   that is only to switch sides.
+//   Together they set the time to get into a stretch: 4 seconds with the same near, 6 in the same place, 8 to a new place or straight from
+//   one hamstring stretch into another, so the muscle can rest, and 10 to get up from the floor (to a pose with stand). When in doubt, pick the
+//   longer one: it is better to be early than late.
 //
 // pose: the 3D figure. It moves between a start pose (from) and the full stretch (to, which lists only what changes).
 //   A place is [x, y, z] in meters: x to the right of the picture, y up from the floor, z toward the viewer. A direction is the same, of any length.
@@ -16,12 +19,16 @@
 //     leg: ankle: its place. bend: the way the knee points. toe: the way the toes point. instep: the way the top of the foot faces.
 //       knee: its place, for a knee that stays put, like on the floor: then the hips swing over it. rest: 1 lays the top of the foot on the floor.
 //       tuck: how far the toes bend up, in radians. A foot never points further than POINT in figure.js.
-//     arm: hand: the place of the wrist, or ["right.knee", x, y, z] beside a joint (knee, shin, ankle, thigh, elbow, or "head"). elbow: the way the elbow points.
+//     arm: hand: the place of the wrist, or ["right.knee", x, y, z] beside a joint (knee, shin, ankle, thigh, elbow, or "head").
+//       ["right.foot", out, up, toes] holds that foot by its outer edge and turns with it, so fingers and palm are not needed; the foot then swings round the shoulder.
+//       elbow: the way the elbow points.
 //       fingers, palm: the way they point and face. curl, spread and thumb: how much the fingers bend, open and the thumb sticks out.
 //   Bones keep their length, so an ankle or wrist too far away is only reached toward. A shoulder is about 0.5 from the wrist at most, a hip 0.86 from the ankle.
 //   feel: where it glows, like "right calf, left calf". The names are in MUSCLE in figure.js.
 //   view: how far round and how high the camera is, in degrees: [0, 0] from the side, [90, 0] from the front. It finds its own distance.
 //   push: the arrow: a place, then its direction. walls: blocks, each a middle and half its size. stand: 1 for the small mat. close: 1 from the hips up, 2 without the hands.
+//   second: another lean with the legs where they are: its feel, push, from and to. With "x2" in time, each side holds the first lean, then this one,
+//     and the legs switch only once. See 90/90 hips.
 //   alt: the drawing in words, for people who can't see it.
 
 // Shared by several poses. s is 1 for the right side and -1 for the left.
@@ -108,7 +115,6 @@ const STRETCHES = [
     how: "Kneel with your toes tucked under and sit back on your heels for 20 seconds.",
     time: "20",
     place: "kneeling",
-    legs: "knees",
     pose: {
       alt: "Drawn figure kneeling with the toes tucked under, sitting back onto the heels",
       view: [28, 10],
@@ -137,7 +143,6 @@ const STRETCHES = [
     how: "Kneel with the tops of your feet on the floor and sit back on your heels for 20 seconds.",
     time: "20",
     place: "kneeling",
-    legs: "knees",
     pose: {
       alt: "Drawn figure kneeling with the tops of the feet on the floor, sitting back onto the heels",
       view: [28, 10],
@@ -150,44 +155,6 @@ const STRETCHES = [
         ...both((s) => ({ ...knelt(0.14, 0.09 * s), ...lap(s, 1.6, -0.19) })),
       },
       to: { hip: [-0.25, 0.235, 0], up: [0.02, 1, 0], ...both((s) => lap(s, 0.4, -0.1)) },
-    },
-  },
-  {
-    id: "knee-over-toes",
-    part: "Legs",
-    title: "Knee over toes",
-    how: "Kneel on one knee and ease the front knee past your toes, heel down, for 30 seconds each side.",
-    time: "30 each side",
-    place: "kneeling",
-    pose: {
-      alt: "Drawn figure kneeling on the back knee, easing the front knee forward past the toes with the heel down",
-      view: [28, 10],
-      feel: "right soleus",
-      push: [0.5, 0.7, 0.1, 1, -0.12, 0],
-      from: {
-        hip: [-0.24, 0.49, 0],
-        up: [0.06, 1, 0],
-        front: [1, 0, 0],
-        right: {
-          ...flat(0.04, 0.1),
-          hand: ["right.knee", -0.1, 0.085, 0.04],
-          elbow: [-1, 0, 0.9],
-          fingers: [1, -0.1, -0.45],
-          palm: [-0.1, -1, 0],
-          curl: 0.55,
-          thumb: 0.3,
-        },
-        left: {
-          ...knelt(-0.25, -0.09),
-          hand: ["right.knee", -0.135, 0.1, -0.075],
-          elbow: [-1, 0, -0.9],
-          fingers: [0.8, 0.02, 0.8],
-          palm: [-0.1, -1, 0],
-          curl: 0.45,
-          thumb: 0.3,
-        },
-      },
-      to: { hip: [-0.06, 0.45, 0], up: [0.25, 1, 0], headUp: [0.2, 1, 0], headFront: [1, -0.25, 0] },
     },
   },
   {
@@ -230,12 +197,77 @@ const STRETCHES = [
     },
   },
   {
+    id: "lunge-hamstring",
+    part: "Legs",
+    title: "Lunge hamstring",
+    how: "Kneel on one knee, straighten the front leg, and fold from your hips for 30 seconds each side.",
+    time: "30 each side",
+    place: "kneeling",
+    pose: {
+      alt: "Drawn figure kneeling on the back knee with the front leg straight and its toes up, folding forward with the hands on the floor",
+      view: [24, 12],
+      feel: "right hamstring",
+      push: [0.3, 1.3, 0, 1, -0.75, 0],
+      from: {
+        hip: [-0.2, 0.495, 0],
+        up: [0.1, 1, 0],
+        front: [1, -0.1, 0],
+        headUp: [0.08, 1, 0],
+        right: {
+          ankle: [0.545, 0.078, 0.1],
+          bend: [0.3, 1, 0],
+          toe: [0.45, 0.9, 0],
+          instep: [-0.9, 0.45, 0],
+          hand: [0.03, 0.5, 0.23],
+          elbow: [-1, 0.2, 0.6],
+          fingers: [0.4, -1, 0],
+          palm: [-0.3, 0, -1],
+          curl: 0.3,
+          thumb: 0.4,
+        },
+        left: {
+          ...knelt(-0.21, -0.09),
+          hand: [0.05, 0.5, -0.15],
+          elbow: [-1, 0.2, -0.8],
+          fingers: [0.4, -1, 0],
+          palm: [-0.3, 0, 1],
+          curl: 0.3,
+          thumb: 0.4,
+        },
+      },
+      to: {
+        up: [0.75, 0.66, 0],
+        front: [0.66, -0.75, 0],
+        chestUp: [0.97, 0.26, 0],
+        chestFront: [0.26, -0.97, 0],
+        headUp: [0.95, 0.4, 0],
+        headFront: [0.55, -0.83, 0],
+        right: {
+          hand: [0.27, 0.165, 0.24],
+          elbow: [-1, 0.2, 0.6],
+          fingers: [0.15, -1, 0],
+          palm: [-1, -0.15, -0.2],
+          curl: 0.15,
+          spread: 0.4,
+        },
+        left: {
+          hand: [0.27, 0.165, -0.12],
+          elbow: [-1, 0.2, -0.8],
+          fingers: [0.15, -1, 0],
+          palm: [-1, -0.15, 0.2],
+          curl: 0.15,
+          spread: 0.4,
+        },
+      },
+    },
+  },
+  {
     id: "pigeon",
     part: "Legs",
     title: "Pigeon",
     how: "Fold one shin in front, stretch the other leg back, and lean forward for 30 seconds each side.",
     time: "30 each side",
-    place: "kneeling",
+    place: "one leg forward",
     pose: {
       alt: "Drawn figure seen from above, one shin folded across in front of the hips and the other leg straight behind, lowering the chest forward",
       view: [25, 42],
@@ -274,7 +306,7 @@ const STRETCHES = [
     title: "Frog",
     how: "On your forearms with your knees wide, ease your hips back toward your heels for 30 seconds.",
     time: "30",
-    place: "kneeling",
+    place: "forearms and knees",
     pose: {
       alt: "Drawn figure seen from above, on forearms and wide knees, sitting the hips back",
       view: [28, 42],
@@ -304,7 +336,7 @@ const STRETCHES = [
     title: "Downward dog",
     how: "Lift your hips high and press your heels toward the floor for 30 seconds.",
     time: "30",
-    place: "kneeling",
+    place: "hands and feet",
     pose: {
       alt: "Drawn figure in an upside-down V, pressing the heels toward the floor",
       view: [24, 10],
@@ -510,14 +542,14 @@ const STRETCHES = [
     id: "ninety-ninety",
     part: "Hips",
     title: "90/90 hips",
-    how: "Bend one leg in front and one out to the side, and lean your chest over the front knee for 30 seconds each side.",
-    time: "30 each side",
-    place: "sitting",
+    how: "Bend one leg in front and one out to the side, lean over the front knee, then turn and lean over the other, 30 seconds each.",
+    time: "30 x2 each side",
+    place: "side sitting",
     pose: {
-      alt: "Drawn figure seen from above, sitting with one bent leg in front and the other bent out to the side, leaning the chest over the front knee",
-      view: [22, 50],
+      alt: "Drawn figure seen from the front, sitting with one bent leg in front and the other bent out to the side, leaning over the front knee, then turning to lean over the other",
+      view: [84, 44],
       feel: "right seat, left thigh",
-      push: [0.75, 0.6, 0, 1, -0.3, 0],
+      push: [0.3, 0.4, 0.5, 1, -0.2, 0],
       from: {
         hip: [-0.1, 0.13, 0],
         up: [0.7, 1, 0],
@@ -550,6 +582,29 @@ const STRETCHES = [
         headFront: [0.5, -1, 0],
         right: { hand: [0.68, 0.024, 0.27] },
         left: { hand: [0.68, 0.024, -0.12] },
+      },
+      second: {
+        feel: "left hip, left thigh",
+        push: [0.35, 0.75, -0.55, 0, -0.35, -1],
+        from: {
+          up: [0.1, 1, -0.15],
+          front: [0.6, 0, -1],
+          chestUp: [0, 1, -0.2],
+          chestFront: [0.1, -0.2, -1],
+          headUp: [0, 1, -0.1],
+          headFront: [0, -0.1, -1],
+          right: { ...planted(0.17, -0.5), fingers: [0.1, -0.05, -1], elbow: [1, 0.2, 0.4] },
+          left: { ...planted(-0.3, -0.29), fingers: [-1, -0.05, -0.15], elbow: [-0.6, 0.3, 1] },
+        },
+        to: {
+          up: [0.1, 1, -0.75],
+          front: [0.5, 0.5, -1],
+          chestUp: [0, 0.65, -1],
+          chestFront: [0, -1, -0.65],
+          headUp: [0, 0.8, -0.8],
+          headFront: [0, -0.8, -0.8],
+          right: { hand: [0.16, 0.024, -0.8] },
+        },
       },
     },
   },
@@ -755,33 +810,39 @@ const STRETCHES = [
     id: "happy-baby",
     part: "Hips",
     title: "Happy baby",
-    how: "Lie back, hold your ankles, and draw your knees wide toward your armpits for 30 seconds.",
+    how: "Lie back, hold the outside of your feet, and draw your knees wide toward your armpits for 30 seconds.",
     time: "30",
     place: "back",
-    legs: "pulled up",
+    near: "pulled up",
     pose: {
-      alt: "Drawn figure lying on the back, holding the ankles and drawing the knees toward the armpits",
+      alt: "Drawn figure lying on the back with both knees bent wide beside the chest, arms inside the knees and hands around the outside of the feet, lifting the feet until the soles face up",
       view: [32, 16],
       feel: "right thigh, left thigh, right seat, left seat",
-      push: [0.34, 0.86, 0, -0.7, -0.7, 0],
+      push: [0.42, 0.52, 0, -0.35, 0.9, 0],
       from: {
         ...lying,
         hip: [0, 0.13, 0],
         up: [-1, 0.06, 0],
         ...both((s) => ({
-          ankle: [-0.13, 0.7, 0.17 * s],
-          bend: [0.3, -0.2, 0.5 * s],
-          toe: [-1, 0.1, 0.1 * s],
-          instep: [-0.1, -1, 0],
-          hand: [(s > 0 ? "right" : "left") + ".ankle", -0.05, -0.02, 0.07 * s],
-          elbow: [0, -0.2, s],
-          fingers: [-0.1, 1, -0.2 * s],
-          palm: [0, 0, -s],
-          curl: 0.9,
-          thumb: 0.5,
+          ankle: [0.03, 0.41, 0.25 * s],
+          bend: [-0.75, -0.5, 0.7 * s],
+          toe: [-0.45, 1, 0],
+          instep: [-1, -0.55, 0.5 * s],
+          hand: [(s > 0 ? "right" : "left") + ".foot", 0.062, 0.012, 0.06],
+          elbow: [0, -1, 0.4 * s],
+          curl: 1.4,
+          spread: 0,
+          thumb: 0,
         })),
       },
-      to: { ...both((s) => ({ ankle: [-0.17, 0.6, 0.27 * s], bend: [-0.3, -0.6, 0.8 * s] })) },
+      to: {
+        ...both((s) => ({
+          ankle: [-0.15, 0.65, 0.3 * s],
+          bend: [-0.3, -0.6, 0.8 * s],
+          toe: [-1, 0.1, 0.1 * s],
+          instep: [-0.1, -1, 0],
+        })),
+      },
     },
   },
   // Back
@@ -792,7 +853,7 @@ const STRETCHES = [
     how: "Lie on your back and hug both knees toward your chest for 30 seconds.",
     time: "30",
     place: "back",
-    legs: "pulled up",
+    near: "pulled up",
     pose: {
       alt: "Drawn figure lying on the back, hugging both knees toward the chest",
       view: [24, 14],
@@ -903,7 +964,7 @@ const STRETCHES = [
     how: "Sit your hips back to your heels and reach your arms forward for 30 seconds.",
     time: "30",
     place: "kneeling",
-    legs: "knees",
+    near: "knees",
     pose: {
       alt: "Drawn figure sitting back on the heels with the arms stretched forward on the floor",
       view: [24, 12],
@@ -929,7 +990,7 @@ const STRETCHES = [
     how: "Sit back on your heels and walk both hands over to one side for 20 seconds each side.",
     time: "20 each side",
     place: "kneeling",
-    legs: "knees",
+    near: "knees",
     pose: {
       alt: "Drawn figure seen from above in child's pose, both hands walked over to one side",
       view: [26, 44],
@@ -962,7 +1023,7 @@ const STRETCHES = [
     how: "Keep your hips over your knees and slide your chest toward the floor for 30 seconds.",
     time: "30",
     place: "kneeling",
-    legs: "knees",
+    near: "knees",
     pose: {
       alt: "Drawn figure kneeling with hips high, walking the hands forward and sinking the chest",
       view: [24, 10],
@@ -988,7 +1049,6 @@ const STRETCHES = [
     how: "On hands and knees, slide one arm under your chest and rest on that shoulder for 30 seconds each side.",
     time: "30 each side",
     place: "kneeling",
-    legs: "knees",
     pose: {
       alt: "Drawn figure seen from above on hands and knees, sliding one arm under the chest and resting that shoulder and the side of the head on the mat",
       view: [-16, 56],
@@ -1015,7 +1075,6 @@ const STRETCHES = [
     how: "On hands and knees, slowly round your back up, then let it sag, for 30 seconds.",
     time: "30 moving",
     place: "kneeling",
-    legs: "knees",
     pose: {
       alt: "Drawn figure on hands and knees, arching and then rounding the back",
       view: [24, 10],
@@ -1048,29 +1107,29 @@ const STRETCHES = [
     id: "toes-on-wall",
     part: "Standing",
     title: "Toes on wall",
-    how: "Put your toes up on a wall, heel down, and move your hips toward it for 20 seconds each side.",
+    how: "Put your toes up on a wall, heel down, and bend that knee toward it for 20 seconds each side.",
     time: "20 each side",
-    place: "standing",
+    place: "at a wall",
     pose: {
-      alt: "Drawn figure facing a wall, toes of one foot up on it with the heel down, moving the hips toward the wall",
+      alt: "Drawn figure facing a wall, toes of one foot up on it with the heel down, bending that knee toward the wall",
       stand: 1,
       view: [-16, 6],
       walls: [[0.52, 1.03, 0, 0.012, 1.05, 0.46]],
-      feel: "right calf",
-      push: [-0.5, 0.95, 0, 1, 0, 0],
+      feel: "right soleus",
+      push: [-0.56, 0.56, 0, 1, 0, 0],
       from: {
         ...stand,
-        hip: [0.02, 0.91, 0],
+        hip: [0.03, 0.865, 0],
         right: {
-          ankle: [0.37, 0.076, 0.1],
+          ankle: [0.345, 0.078, 0.1],
           bend: [1, 0.2, 0],
-          toe: [0.75, 0.66, 0],
-          instep: [-0.66, 0.75, 0],
-          ...wall(0.52, 1.28, 0.17),
+          toe: [0.906, 0.423, 0],
+          instep: [-0.423, 0.906, 0],
+          ...wall(0.52, 1.24, 0.17),
         },
-        left: { ...flat(0.0, -0.1), ...wall(0.52, 1.28, -0.17) },
+        left: { ...flat(-0.13, -0.1), ...wall(0.52, 1.24, -0.17) },
       },
-      to: { hip: [0.16, 0.92, 0], left: { bend: [1, 0, 0] } },
+      to: { hip: [0.18, 0.855, 0], up: [0.04, 1, 0], left: { bend: [1, 0, 0] } },
     },
   },
   {
@@ -1079,7 +1138,7 @@ const STRETCHES = [
     title: "Wall calf",
     how: "Press your back heel down, back knee straight, and lean in for 30 seconds each side.",
     time: "30 each side",
-    place: "standing",
+    place: "at a wall",
     pose: {
       alt: "Drawn figure leaning on a wall with the back leg straight and the heel down",
       stand: 1,
@@ -1103,7 +1162,7 @@ const STRETCHES = [
     title: "Standing quad",
     how: "Hold a wall, keep your knees together, and pull one heel to your butt for 30 seconds each side.",
     time: "30 each side",
-    place: "standing",
+    place: "at a wall",
     pose: {
       alt: "Drawn figure holding a wall and drawing one heel toward the buttock",
       stand: 1,
@@ -1144,61 +1203,12 @@ const STRETCHES = [
     },
   },
   {
-    id: "heel-out-hamstring",
-    part: "Standing",
-    title: "Heel-out hamstring",
-    how: "Put one heel out, toes up, and lean from your hips, back flat, for 30 seconds each side.",
-    time: "30 each side",
-    place: "standing",
-    pose: {
-      alt: "Drawn figure with one heel forward and toes up, leaning forward from the hips",
-      stand: 1,
-      view: [24, 7],
-      feel: "right hamstring",
-      push: [0.4, 1.6, 0, 1, -0.7, 0],
-      from: {
-        ...stand,
-        hip: [-0.06, 0.9, 0],
-        up: [0.05, 1, 0],
-        right: {
-          ankle: [0.32, 0.076, 0.1],
-          bend: [1, 0.2, 0],
-          toe: [0.75, 0.66, 0],
-          instep: [-0.66, 0.75, 0],
-          ...lap(1, 2.5),
-        },
-        left: { ...flat(-0.04, -0.1), ...lap(-1, 2.5) },
-      },
-      to: {
-        hip: [-0.2, 0.745, 0],
-        up: [0.78, 0.65, 0],
-        front: [0.65, -0.78, 0],
-        chestUp: [0.82, 0.6, 0],
-        chestFront: [0.6, -0.82, 0],
-        headUp: [0.8, 0.75, 0],
-        headFront: [0.8, -0.7, 0],
-        right: {
-          hand: ["right.knee", -0.08, 0.125, 0.04],
-          elbow: [-1, 0.5, 1],
-          fingers: [1, -1, -0.2],
-          palm: [-1, -1, 0],
-        },
-        left: {
-          hand: ["left.knee", -0.08, 0.11, -0.03],
-          elbow: [-1, 0.5, -1],
-          fingers: [1, -0.7, 0.2],
-          palm: [-0.7, -1, 0],
-        },
-      },
-    },
-  },
-  {
     id: "side-lunge",
     part: "Standing",
     title: "Side lunge",
     how: "Bend one knee and sit toward it, other leg straight, for 30 seconds each side.",
     time: "30 each side",
-    place: "standing",
+    place: "wide stance",
     pose: {
       alt: "Drawn figure seen from the front, bending one knee and keeping the other leg straight",
       stand: 1,
@@ -1234,7 +1244,7 @@ const STRETCHES = [
     title: "Deep squat",
     how: "Squat low with your heels down and ease your knees apart with your elbows for 30 seconds.",
     time: "30",
-    place: "standing",
+    place: "wide stance",
     pose: {
       alt: "Drawn figure seen from the front in a deep squat, elbows easing the knees apart",
       stand: 1,
@@ -1324,7 +1334,7 @@ const STRETCHES = [
     how: "Reach one arm up and over, sliding the other down your leg, for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure seen from the front, one arm overhead, bending to the side",
       stand: 1,
@@ -1369,7 +1379,7 @@ const STRETCHES = [
     how: "Put your hands on your lower back and slowly lean back, hips forward, then come up, for 30 seconds.",
     time: "30 moving",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure standing with hands on the lower back, easing the hips forward and leaning back",
       stand: 1,
@@ -1406,7 +1416,7 @@ const STRETCHES = [
     how: "Link your hands, reach forward and round your upper back for 30 seconds.",
     time: "30",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure reaching linked hands forward and rounding the upper back",
       stand: 1,
@@ -1443,7 +1453,7 @@ const STRETCHES = [
     title: "Doorway chest",
     how: "Rest your forearms on a door frame and lean through it for 30 seconds.",
     time: "30",
-    place: "standing",
+    place: "in a doorway",
     pose: {
       alt: "Drawn figure seen from the front, forearms on a door frame, leaning through the doorway",
       stand: 1,
@@ -1511,7 +1521,7 @@ const STRETCHES = [
     how: "Straighten one arm, fingers up, and pull them back toward you for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure with one arm straight ahead, pulling the fingers back toward the body",
       stand: 1,
@@ -1548,44 +1558,13 @@ const STRETCHES = [
     },
   },
   {
-    id: "prayer-stretch",
-    part: "Arms",
-    title: "Prayer stretch",
-    how: "Press your palms together at your chest and lower your hands toward your waist for 30 seconds.",
-    time: "30",
-    place: "standing",
-    legs: "upright",
-    pose: {
-      alt: "Drawn figure seen from the front, palms pressed together, lowering the hands toward the waist",
-      stand: 1,
-      close: 1,
-      view: [68, 8],
-      feel: "right forearm, left forearm",
-      push: [0.1, 1.35, -0.42, 0, -1, 0],
-      from: {
-        ...upright,
-        ...both((s) => ({
-          ...flat(0, 0.1 * s),
-          hand: [0.22, 1.24, 0.025 * s],
-          elbow: [0, -0.7, s],
-          fingers: [0.1, 1, 0],
-          palm: [0, 0, -s],
-          curl: 0.02,
-          spread: 0,
-          thumb: 0.2,
-        })),
-      },
-      to: { ...both((s) => ({ hand: [0.24, 1.06, 0.025 * s], elbow: [0, 0, s] })) },
-    },
-  },
-  {
     id: "wrist-extensors",
     part: "Arms",
     title: "Wrist press-down",
     how: "Straighten one arm, palm down, and press that hand toward the floor for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure with one arm straight ahead, pressing the back of the hand down",
       stand: 1,
@@ -1628,7 +1607,7 @@ const STRETCHES = [
     how: "Drop one hand behind your head and ease that elbow inward for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure seen from the front, one hand behind the head while the other hand draws the elbow in",
       stand: 1,
@@ -1659,44 +1638,13 @@ const STRETCHES = [
     },
   },
   {
-    id: "overhead-reach",
-    part: "Arms",
-    title: "Overhead reach",
-    how: "Link your hands and reach for the ceiling, ribs down, for 30 seconds.",
-    time: "30",
-    place: "standing",
-    legs: "upright",
-    pose: {
-      alt: "Drawn figure seen from the front, reaching both linked hands overhead",
-      stand: 1,
-      close: 1,
-      view: [68, 6],
-      feel: "right lats, left lats",
-      push: [0, 1.72, -0.44, 0, 1, 0],
-      from: {
-        ...upright,
-        ...both((s) => ({
-          ...flat(0, 0.1 * s),
-          hand: [0.12, 1.78, 0.022 * s],
-          elbow: [0.1, 0, s],
-          fingers: [0, 1, 0],
-          palm: [0, 0, -s],
-          curl: 0.02,
-          spread: 0,
-          thumb: 0.2,
-        })),
-      },
-      to: { ...both((s) => ({ hand: [0.15, 1.92, 0.022 * s] })) },
-    },
-  },
-  {
     id: "back-scratch",
     part: "Arms",
     title: "Back scratch",
     how: "Reach one hand down your back and the other up to meet it for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure seen from behind, one hand reaching down the back and the other reaching up to meet it",
       stand: 1,
@@ -1736,7 +1684,7 @@ const STRETCHES = [
     how: "Hold one arm across your chest, near the elbow, for 30 seconds each side.",
     time: "30 each side",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure seen from the front, pulling one straight arm across the chest",
       stand: 1,
@@ -1774,10 +1722,10 @@ const STRETCHES = [
     id: "side-neck-tilt",
     part: "Neck",
     title: "Side neck tilt",
-    how: "Tilt one ear toward your shoulder, helped lightly by your hand, for 30 seconds each side.",
-    time: "30 each side",
+    how: "Tilt one ear toward your shoulder, helped lightly by your hand, for 20 seconds each side.",
+    time: "20 each side",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure seen from the front, one hand easing the head toward the shoulder",
       stand: 1,
@@ -1804,10 +1752,10 @@ const STRETCHES = [
     id: "armpit-look",
     part: "Neck",
     title: "Nose to armpit",
-    how: "Turn your head a little and look down toward your armpit for 30 seconds each side.",
-    time: "30 each side",
+    how: "Turn your head a little and look down toward your armpit for 20 seconds each side.",
+    time: "20 each side",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure seen from the front, head turned a little and looking down toward one armpit, helped by a hand",
       stand: 1,
@@ -1837,7 +1785,7 @@ const STRETCHES = [
     how: "Keep your shoulders still and look over one for 20 seconds each side.",
     time: "20 each side",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure seen from the front, turning the head to look over one shoulder",
       stand: 1,
@@ -1853,10 +1801,10 @@ const STRETCHES = [
     id: "chin-tuck",
     part: "Neck",
     title: "Chin tuck",
-    how: "Keep your chin level and slowly glide your head straight back, then let go, for 30 seconds.",
-    time: "30 moving",
+    how: "Keep your chin level and slowly glide your head straight back, then let go, for 20 seconds.",
+    time: "20 moving",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure gliding the head straight back with the chin level",
       stand: 1,
@@ -1875,7 +1823,7 @@ const STRETCHES = [
     how: "Stand tall and slowly tip your head back to look up, then return, for 20 seconds.",
     time: "20 moving",
     place: "standing",
-    legs: "upright",
+    near: "upright",
     pose: {
       alt: "Drawn figure tipping the head back to look up",
       stand: 1,
