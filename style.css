@@ -126,10 +126,10 @@ figure {
   margin: 0;
   position: relative;
   aspect-ratio: 3/2;
-  background: #e6ebff;
+  background: #e8edff;
   overflow: hidden;
 }
-figure svg {
+figure canvas {
   width: 100%;
   height: 100%;
   display: block;
@@ -148,9 +148,29 @@ p {
   max-width: 26em;
   text-wrap: pretty;
 }
-figure .was {
+figure .was,
+figure .live {
   position: absolute;
   inset: 0;
+}
+#speed {
+  position: absolute;
+  z-index: 3;
+  top: 60px;
+  left: 20px;
+  color: #131a3a;
+  font-size: 14px;
+  pointer-events: none;
+}
+.plain figure::after {
+  content: "This browser can't show the 3D drawings. The words and the timer still work.";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 2em;
+  text-align: center;
+  color: #525a7d;
 }
 /* The timer. It fills with colour while you stretch, so its state reads from across the room. */
 footer {

@@ -28,7 +28,7 @@ const $ = (i) => document.getElementById(i),
 // S holds the stretches being shown: all of them, less the ones this person has hidden. Hidden ones are kept by id in this browser.
 let S = [],
   parts = [],
-  svgs = [],
+  pics = [], // the canvas of each slide
   hidden = new Set();
 try {
   hidden = new Set(JSON.parse(localStorage.hidden || "[]").filter((id) => ALL.some((s) => s.id === id)));
@@ -42,11 +42,11 @@ const build = (id) => {
   parts = [...new Set(S.map((s) => s.part))];
   deck.innerHTML = S.map(
     (s) =>
-      `<section class="slide" aria-label="${s.title}"><figure><svg viewBox="${viewOf(s.pose)}" role="img" aria-label="${s.pose.alt}"></svg></figure><div class="txt"><h2>${s.title}</h2><p>${s.how}</p></div></section>`,
+      `<section class="slide" aria-label="${s.title}"><figure><canvas role="img" aria-label="${s.pose.alt}"></canvas></figure><div class="txt"><h2>${s.title}</h2><p>${s.how}</p></div></section>`,
   ).join("");
   $("parts").innerHTML = parts.map((p) => `<button>${p}</button>`).join("");
-  svgs = [...deck.children].map((x) => x.querySelector("svg"));
-  S.forEach((s, i) => rest(i));
+  pics = [...deck.children].map((x) => x.querySelector("canvas"));
+  due.clear();
   const from = ALL.findIndex((s) => s.id === id),
     i = S.findIndex((s) => ALL.indexOf(s) >= from);
   cur = loaded = -1;
@@ -58,6 +58,7 @@ const show = (i) => {
   if (i === cur) return;
   cur = i;
   clock = 0;
+  near();
   $("part").textContent = S[i].part;
   for (const b of $("parts").children) b.setAttribute("aria-current", b.textContent === S[i].part);
   try {
@@ -104,8 +105,7 @@ const settleSoon = () => {
     if (between(0.002)) settle = setTimeout(() => go(loaded), 250);
     else {
       own = false;
-      rest(cur - 1);
-      rest(cur + 1);
+      near(true);
     }
   }, 150);
 };
@@ -151,8 +151,10 @@ const follow = (x) => {
       j = S.findIndex((s) => s.part === next);
     drag = { d, j };
     if (j >= 0 && !still()) {
-      rest(j);
-      $("app").append((drag.el = deck.children[j].cloneNode(true)));
+      rest(j, true);
+      drag.el = deck.children[j].cloneNode(true);
+      drag.el.querySelector("canvas").replaceWith(copyOf(pics[j]));
+      $("app").append(drag.el);
     }
   }
   if (!still()) shift(drag.j < 0 ? x / (3 + Math.abs(x) / 60) : x);
@@ -267,6 +269,7 @@ addEventListener("keydown", (e) => {
           ? -1
           : 1
         : { ArrowRight: 1, ArrowDown: 1, PageDown: 1, f: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1, b: -1 }[k];
+  if (k === "d") showSpeed();
   if (k === "p" || (k === "Enter" && e.target === deck)) {
     e.preventDefault();
     press();
@@ -293,17 +296,39 @@ new ResizeObserver(() => {
   size = measure();
   if (cur >= 0) go(own ? loaded : cur, true);
 }).observe(deck);
-// Animate only the slide on screen. With reduced motion on, start paused at the full stretch.
-const others = new Set(); // the slides now drawn on their other side
-const paint = (i, f) => {
-  if (!svgs[i]) return;
-  const [P, mirror] = others.has(i) ? otherOf(S[i].pose) : [S[i].pose, ""];
-  paintFigure(svgs[i], { ...poseAt(P, f.t), arrow: f.arrow }, f.t, mirror);
+// Only the slide on screen moves, and only it and its neighbors hold a picture, to spare the phone's memory.
+const others = new Set(), // the slides now drawn on their other side
+  due = new Map(); // pictures still to draw: one is drawn per frame, so the page keeps moving
+let seen; // the slide drawn live, and how
+const paint = (i, f, live = i === cur) => {
+  if (!pics[i]) return;
+  const P = S[i].pose;
+  if (live) {
+    if (seen && seen[0] !== i && pics[seen[0]]?.nextSibling === stage) paint(...seen, false); // the slide left behind keeps what it showed
+    seen = [i, f];
+  }
+  if (paintFigure(pics[i], others.has(i) ? otherOf(P) : P, f.t, f.arrow, live)) due.delete(i);
+  else if (!live) due.set(i, f);
 };
-// Change sides the way a person does: come out of the stretch, swap the leg or arm in use, and go back in. Only that limb fades across, so nobody turns around.
+const near = (again) =>
+  pics.forEach((c, i) => {
+    const far = Math.abs(i - cur);
+    if (far > 1 && c.key) clear(c);
+    else if (far === 1 && (again || !c.key)) rest(i);
+  });
+const clear = (c) => {
+  c.width = c.height = 0;
+  c.key = "";
+};
+const copyOf = (c) => {
+  const copy = c.cloneNode();
+  if (c.width) copy.getContext("2d").drawImage(c, 0, 0);
+  return copy;
+};
+// Change sides the way a person does: come out of the stretch, swap the leg or arm in use, and go back in. The two sides fade across, so nobody turns around.
 let turning = null; // [slide, seconds since, how deep the stretch was]
 const swap = (i, other, quick) => {
-  if (!svgs[i]) return;
+  if (!pics[i]) return;
   if (others.has(i) === other) {
     if (quick || turning?.[0] === i) turning = null;
     return;
@@ -314,32 +339,31 @@ const swap = (i, other, quick) => {
   }
   turning = null;
   others[other ? "add" : "delete"](i);
-  svgs[i].shapes = null;
-  if (still()) paint(i, { t: 1, arrow: 1 });
 };
 const turn = (dt) => {
   const [i, , f] = turning,
     u = Math.min(1, (turning[1] += dt) / 0.8);
   paint(i, { t: f.t * (1 - u * u * (3 - 2 * u)), arrow: f.arrow * (1 - u) });
   if (u < 1) return;
-  const svg = svgs[i],
-    was = svg.cloneNode(true);
+  paint(i, { t: 0, arrow: 0 }, false);
+  const was = copyOf(pics[i]);
   swap(i, !others.has(i), true);
   clock = 0;
   paint(i, loopAt(0));
   was.classList.add("was");
   was.setAttribute("aria-hidden", "true");
-  svg.after(was);
+  stage.after(was);
   was.animate({ opacity: [1, 0] }, { duration: 350 }).onfinish = () => was.remove();
 };
-const still = () => calm.matches;
+const still = () => calm.matches || paintFigure.slow; // drawings hold still, for people who prefer that and on devices too slow to move them
 // Slides off screen wait on their first side, in the pose they will start from, so nothing jumps as they come in.
-const rest = (i) => {
-  if (!svgs[i]) return;
+const rest = (i, now) => {
+  if (!pics[i]) return;
   swap(i, false, true);
-  paint(i, still() ? { t: 1, arrow: 1 } : loopAt(0));
+  const f = still() ? { t: 1, arrow: 1 } : loopAt(0);
+  if (now) paint(i, f);
+  else due.set(i, f);
 };
-calm.addEventListener?.("change", () => S.forEach((s, i) => rest(i)));
 
 // ---- The timer ----
 // Get ready, stretch, switch sides, scroll on, and again to the end.
@@ -575,17 +599,60 @@ try {
 setChime(chime);
 setSound(sound);
 setTimeout(() => fileOf(chime), 900); // made ahead, so the first one is not late
+// How smoothly it moves, over the last 40 pictures. A device that can't keep up gets fewer dots, and in the end a still drawing.
+let drawnAt = 0,
+  work = 0,
+  times = [];
+const pace = (ms, from) => {
+  if (stage.count === drawnAt || !ms || ms > 900) return;
+  drawnAt = stage.count;
+  times.push(ms);
+  if (!$("speed").hidden) {
+    gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // waits until the picture is finished
+    work += performance.now() - from;
+  }
+  if (times.length < 40) return;
+  const mean = times.reduce((a, b) => a + b) / 40;
+  $("speed").textContent =
+    `${stage.width} x ${stage.height} dots, ${Math.round(1000 / mean)} pictures a second, slowest ${Math.round(Math.max(...times))} ms, one takes ${(work / 40).toFixed(1)} ms to draw`;
+  work = 0;
+  times = [];
+  if (mean > 42) slower(mean);
+};
+const showSpeed = () => {
+  $("speed").hidden = !$("speed").hidden;
+  $("speed").textContent = "";
+  work = 0;
+  times = [];
+};
+// Three taps on the section's name, or the d key, show those numbers.
+let taps = [];
+$("part").onclick = (e) => {
+  taps = [...taps.filter((t) => e.timeStamp - t < 900), e.timeStamp];
+  if (taps.length < 3) return;
+  taps = [];
+  e.stopPropagation();
+  pause();
+  showSpeed();
+};
 let last = 0;
 const tick = (now) => {
   const dt = last ? Math.min(1, (now - last) / 1000) : 0;
   last = now;
   // The timer waits while a person is moving the page, and does not move on while a finger is down or the page is still moving.
   if (running && (own || !between()) && (left > dt || k < steps.length - 1 || !(touching || drag || own))) count(dt);
-  if (turning) turn(dt);
-  else if (!still() && svgs[cur]) {
-    clock += Math.min(0.1, dt);
-    paint(cur, loopAt(clock));
+  for (const [i, f] of due) {
+    paint(i, f, false);
+    break;
   }
+  const from = performance.now();
+  if (turning) turn(dt);
+  else {
+    clock += Math.min(0.1, dt);
+    paint(cur, still() ? { t: 1, arrow: 1 } : loopAt(clock));
+  }
+  pace(dt * 1000, from);
+  $("app").classList.toggle("plain", gl === null);
   requestAnimationFrame(tick);
 };
 requestAnimationFrame(tick);

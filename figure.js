@@ -1,694 +1,1051 @@
-// Draws the person. Poses live in stretches.js; this file turns them into shapes on a 900 x 600 stage with the floor at y=497.
+// Draws the person: a small 3D figure. Poses live in stretches.js; this file bends the body into them and draws it with the graphics chip.
+// Lengths are in metres: x to the person's front (to the right in most pictures), y up from the floor, z to their right.
 
-// The drawing's colors. The page's own colors are at the top of style.css.
-const C = {
-  bg: "#e6ebff",
-  mat: "#5f78e6",
-  matEdge: "#4159c4",
-  skin: "#eab08f",
-  skinFar: "#d3916f",
-  neck: "#dd9f7d",
-  top: "#3a51c6",
-  sleeve: "#4560dc",
-  topFar: "#2b3d9c",
-  shorts: "#1f2a63",
-  shortsFar: "#161e4b",
-  hair: "#3a2822",
-  shoe: "#fff",
-  shoeFar: "#d3daf6",
-  sole: "#ff8a5c",
-  soleFar: "#d97452",
-  hot: "#ff5a36",
-  wall: "#c5cff6",
-  wallEdge: "#a9b7ee",
+// The colors.
+const LOOK = {
+  skin: "#f0b491",
+  shirt: "#4762ea",
+  shorts: "#1f2a5c",
+  hair: "#38241f",
+  mat: "#9db0ff",
+  back: "#e8edff",
+  wall: "#d3dcff",
+  hot: "#ff4f24",
 };
-// The line that shows what is in front of what, in a deeper shade of each colour. A part's shapes are first drawn a little fatter in that shade,
-// so the arm, leg or head gets one edge all round and none at its own joints.
-const EDGE = {
-  [C.skin]: "#b06c4a",
-  [C.skinFar]: "#a3603f",
-  [C.neck]: "#b06c4a",
-  [C.top]: "#25378f",
-  [C.sleeve]: "#25378f",
-  [C.topFar]: "#1d2c78",
-  [C.shorts]: "#0d143a",
-  [C.shortsFar]: "#0d143a",
-  [C.hair]: "#1f1410",
-  [C.shoe]: "#8f9ccf",
-  [C.shoeFar]: "#8f9ccf",
-  [C.sole]: "#c4552c",
-  [C.soleFar]: "#a9502f",
+
+// ---- The skeleton ----
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
+  sub = (a, b) => add(a, b, -1),
+  mul = (a, k) => a.map((x) => x * k),
+  dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  unit = (a) => mul(a, 1 / (Math.hypot(...a) || 1)),
+  mix = (a, b, t) => a.map((x, i) => (typeof x === "string" ? x : x + (b[i] - x) * t)),
+  square = (a, to) => unit(add(a, to, -dot(a, to))); // a, turned to stand at a right angle to the unit vector to
+const DEG = Math.PI / 180,
+  BONE = { thigh: 0.44, shin: 0.42, upper: 0.285, fore: 0.25 },
+  POINT = 160, // how far a foot can point: the angle at the ankle between the shin and the tips of the toes
+  TOES = [-0.056, 0.146]; // where the toes end, seen from the ankle: down, forward
+// up, front and right of a part of the body
+const facing = (up, front) => {
+  const u = unit(up),
+    f = square(front, u);
+  return { u, f, r: cross(f, u) };
 };
-const LEN = { back: 136, neck: 67, thigh: 117, shin: 108, upper: 80, fore: 66 };
-const solve = (() => {
-  const R = Math.PI / 180,
-    go = (p, a, l) => [p[0] + Math.cos(a * R) * l, p[1] + Math.sin(a * R) * l];
-  const ik = (a, b, A, B, k) => {
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1],
-      l = Math.hypot(dx, dy) || 0.01,
-      d = Math.max(Math.abs(A - B) + 0.01, Math.min(A + B - 0.01, l)),
-      x = (d * d + A * A - B * B) / (2 * d),
-      h = Math.sqrt(Math.max(0, A * A - x * x)) * k,
-      u = dx / l,
-      v = dy / l;
-    return [
-      [a[0] + u * x + v * h, a[1] + v * x - u * h],
-      [a[0] + u * d, a[1] + v * d],
-    ];
+// Two bones from a to b. bend is the way the knee or elbow points.
+// Past SOFT an arm or leg slows down as it gets straight, so the joint doesn't snap.
+const SOFT = 0.985;
+const reach = (a, b, A, B, bend) => {
+  const d = sub(b, a),
+    far = Math.hypot(...d) / (A + B),
+    l = (far > SOFT ? 1 - (1 - SOFT) * Math.exp((SOFT - far) / (1 - SOFT)) : far) * (A + B),
+    u = unit(d),
+    x = (l * l + A * A - B * B) / (2 * l),
+    p = square(bend, u);
+  return { mid: add(add(a, u, x), p, Math.sqrt(Math.max(0, A * A - x * x))), end: add(a, u, l), p };
+};
+// toe: the way the toes point. n: the way its top faces. A foot that points too far is brought back.
+const holdFoot = (shin, toe, n) => {
+  let a = Math.atan2(dot(shin, n), dot(shin, toe));
+  if (a < -Math.PI / 4) a += 2 * Math.PI;
+  const over = Math.max(0, a - Math.atan2(...TOES) - POINT * DEG),
+    c = Math.cos(over),
+    s = Math.sin(over);
+  return [add(mul(toe, c), n, s), add(mul(n, c), toe, -s)];
+};
+// ---- Keeping hands and arms on the body's surface ----
+// How far a point is from a part of the body, below 0 inside it. These are the main shapes of the shader below, in plain numbers.
+const cone = (p, a, b, r, s) => {
+    const d = sub(b, a),
+      t = Math.min(1, Math.max(0, dot(sub(p, a), d) / dot(d, d)));
+    return Math.hypot(p[0] - a[0] - d[0] * t, p[1] - a[1] - d[1] * t, p[2] - a[2] - d[2] * t) - r - (s - r) * t;
+  },
+  join = (a, b, k) => {
+    const h = Math.max(k - Math.abs(a - b), 0) / k;
+    return Math.min(a, b) - (h * h * h * k) / 6;
+  },
+  egg = (p, c, u, up, r) => {
+    const d = add(sub(p, c), u.u, -up[0]),
+      q = [dot(d, u.r), dot(d, u.u), dot(d, u.f) - up[1]],
+      k = Math.hypot(...q.map((x, i) => x / r[i])) || 1e-6;
+    return (k * (k - 1)) / Math.hypot(...q.map((x, i) => x / r[i] / r[i]));
   };
-  return (p) => {
-    const q = { ...p },
-      fr = p.view === "front",
-      sw = p.sw ?? 1;
-    q.hip = p.hip.length > 2 ? go(p.hip, p.hip[2], LEN.thigh) : p.hip;
-    q.sh = go(q.hip, p.back, LEN.back * (p.tl ?? 1));
-    q.head = go(q.sh, p.neck, LEN.neck * (p.nl ?? 1));
-    q.tilt = p.neck + (fr ? 90 : 82) + (p.nod || 0);
-    const c = Math.cos(p.back * R),
-      s = Math.sin(p.back * R),
-      w = p.wide ?? 1;
-    for (const [n, sd] of [
-      ["near", -1],
-      ["far", 1],
-    ]) {
-      const i = p[n],
-        o = { ...i };
-      q[n] = o;
-      o.hip = fr ? [q.hip[0] - s * 18 * sd * w, q.hip[1] + c * 18 * sd * w] : q.hip;
-      o.sh = fr
-        ? [q.sh[0] - s * 40 * sd * sw - c * 11, q.sh[1] + c * 40 * sd * sw - s * 11]
-        : n === "far" && p.farSh
-          ? [q.sh[0] + p.farSh[0], q.sh[1] + p.farSh[1]]
-          : q.sh;
-      if (i.knee) o.ankle = i.a || go(i.knee, i.s, LEN.shin);
-      else if (i.a) [o.knee, o.ankle] = ik(o.hip, i.a, LEN.thigh, LEN.shin, i.k ?? 1);
-      else {
-        o.knee = go(o.hip, i.t, LEN.thigh);
-        o.ankle = go(o.knee, i.s, LEN.shin);
-      }
-      if (i.foot) {
-        const [a, k] = i.foot,
-          f = (x, y) => [
-            o.ankle[0] + Math.cos(a * R) * x - Math.sin(a * R) * y * k,
-            o.ankle[1] + Math.sin(a * R) * x + Math.cos(a * R) * y * k,
-          ];
-        o.heel = f(-6, 11);
-        o.toe = f(48, 13);
-        o.tuck = i.foot[2];
-      }
-    }
-    q.at = (v) => {
-      if (typeof v[0] === "number") return v;
-      const j = v[0].split(".").reduce((o, k) => o?.[k], q);
-      if (Array.isArray(j)) return [j[0] + v[1], j[1] + v[2]];
-      const [a, b] = q.bone(v[0]),
-        l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
-        x = (b[0] - a[0]) / l,
-        y = (b[1] - a[1]) / l,
-        o = v[2] || 0;
-      return [a[0] + (b[0] - a[0]) * v[1] - y * o, a[1] + (b[1] - a[1]) * v[1] + x * o];
-    };
-    q.bone = (b) => {
-      if (b === "torso") return [q.hip, q.sh];
-      if (b === "neck") return [q.sh, q.head];
-      const [s, n] = b.split("."),
-        l = q[s];
-      return {
-        thigh: [l.hip, l.knee],
-        shin: [l.knee, l.ankle],
-        upper: [l.sh, l.elbow],
-        fore: [l.elbow, l.hand],
-        sole: [l.heel, l.toe],
-      }[n];
-    };
-    for (const n of p.armOrder || ["near", "far"]) {
-      const i = { ...p[n] },
-        o = q[n];
-      if (i.lift) o.sh = [o.sh[0], o.sh[1] - i.lift];
-      if (i.elbow) {
-        o.elbow = i.elbow;
-        o.hand = q.at(i.h);
-      } else if (i.h)
-        [o.elbow, o.hand] = ik(o.sh, q.at(i.h), LEN.upper * (i.ul ?? 1), LEN.fore * (i.fl ?? 1), i.ek || -1);
-      else {
-        o.elbow = go(o.sh, i.u, LEN.upper * (i.ul ?? 1));
-        o.hand = go(o.elbow, i.f, LEN.fore * (i.fl ?? 1));
-      }
-      if (i.tip !== undefined) o.tip = go(o.hand, i.tip, i.fingers ?? 31);
-    }
-    return q;
-  };
-})();
-const drawFigure = (() => {
-  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
-    n = (x) => x.toFixed(2);
-  // Every shape is [tag, attributes], always in the same order, so an animation only moves shapes that already exist.
-  const path = (fill, d, more) => ["path", { fill, d, ...more }];
-  // Local axes from a to b: along (0..1 of the length) and across (pixels, + is to the right of travel).
-  const axes = (a, b) => {
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1],
-      l = Math.hypot(dx, dy) || 1;
-    return (t, o) => [a[0] + dx * t - (dy / l) * o, a[1] + dy * t + (dx / l) * o];
-  };
-  const P = (q) => n(q[0]) + " " + n(q[1]);
-  // Smooth closed outline through points.
-  const blob = (fill, q, k = 0.5) => {
-    const m = q.length,
-      g = (i) => q[(i + m) % m];
-    let d = "M" + P(q[0]);
-    for (let i = 0; i < m; i++) {
-      const [a, b, c, e] = [g(i - 1), g(i), g(i + 1), g(i + 2)],
-        s = k / 3;
-      d +=
-        "C" +
-        P([b[0] + (c[0] - a[0]) * s, b[1] + (c[1] - a[1]) * s]) +
-        " " +
-        P([c[0] - (e[0] - b[0]) * s, c[1] - (e[1] - b[1]) * s]) +
-        " " +
-        P(c);
-    }
-    return path(fill, d + "Z");
-  };
-  // Tapered limb with round ends. l and r swell the left and right side, for calves and thighs. flat cuts the far end straight, for hems.
-  const limb = (fill, a, ra, b, rb, l = 0, r = 0, flat) => {
-    const at = axes(a, b),
-      s = (o, t) => P(at(t, o)),
-      m = (ra + rb) / 2;
-    return path(
-      fill,
-      `M${s(-ra, 0)}C${s(-ra - l, 0.3)} ${s(-m - l, 0.6)} ${s(-rb, 1)}` +
-        (flat ? `L${s(rb, 1)}` : `A${n(rb)} ${n(rb)} 0 0 1 ${s(rb, 1)}`) +
-        `C${s(m + r, 0.6)} ${s(ra + r, 0.3)} ${s(ra, 0)}A${n(ra)} ${n(ra)} 0 0 1 ${s(-ra, 0)}Z`,
-    );
-  };
-  // Trainer: a flat sole from heel to toe, with the upper rising to the ankle.
-  const shoe = (l, far) => {
-    const at = axes(l.heel, l.toe),
-      A = l.ankle,
-      k = Math.sign((l.toe[0] - l.heel[0]) * (A[1] - l.heel[1]) - (l.toe[1] - l.heel[1]) * (A[0] - l.heel[0])) || 1,
-      s = (t, o) => P(at(t, o * k));
-    const up = far ? C.shoeFar : C.shoe,
-      so = far ? C.soleFar : C.sole;
-    // Toes tucked under: heel up, standing on the ball of the foot, toes bent forward along the floor.
-    if (l.tuck)
-      return [
-        path(
-          up,
-          `M${s(-0.16, -3)}C${s(-0.26, 8)} ${s(-0.2, 18)} ${s(-0.12, 25)}L${s(0.3, 25)}C${s(0.5, 17)} ${s(0.66, 17)} ${s(0.7, 26)}C${s(0.72, 34)} ${s(0.76, 46)} ${s(0.9, 48)}L${s(1.04, 48)}L${s(1.04, 6)}L${s(0.9, -3)}Z`,
+const legSkin = (l) => (p) => {
+    const at = (x, y) => add(add(l.ankle, l.top, x), l.toe, y),
+      thigh = join(
+        cone(p, l.hip, l.knee, 0.08, 0.0465),
+        cone(
+          p,
+          add(mix(l.hip, l.knee, 0.3), l.kneecap, 0.012),
+          add(mix(l.hip, l.knee, 0.72), l.kneecap, 0.009),
+          0.066,
+          0.05,
         ),
-        path(
-          so,
-          `M${s(-0.17, -2)}L${s(0.86, -2)}C${s(0.98, -1)} ${s(1.03, 3)} ${s(1.03, 12)}L${s(1.03, 46)}C${s(1.05, 50)} ${s(1.14, 49)} ${s(1.14, 44)}L${s(1.14, 10)}C${s(1.14, -3)} ${s(1.04, -8)} ${s(0.88, -8)}L${s(-0.1, -8)}C${s(-0.17, -8)} ${s(-0.18, -5)} ${s(-0.17, -2)}Z`,
+        0.05,
+      ),
+      calf = join(
+        cone(p, l.knee, l.ankle, 0.0435, 0.0295),
+        cone(
+          p,
+          add(mix(l.knee, l.ankle, 0.2), l.kneecap, -0.013),
+          add(mix(l.knee, l.ankle, 0.44), l.kneecap, -0.013),
+          0.0425,
+          0.0385,
         ),
+        0.07,
+      ),
+      foot = Math.min(
+        cone(p, at(-0.036, -0.03), at(-0.052, 0.13), 0.038, 0.024),
+        cone(p, at(-0.01, -0.004), at(-0.046, 0.075), 0.034, 0.024),
+      );
+    return join(join(thigh, calf, 0.04), foot, 0.03);
+  },
+  legCloth = (l) => (p) => {
+    const d = unit(sub(l.knee, l.hip));
+    return Math.max(cone(p, l.hip, mix(l.hip, l.knee, 0.62), 0.098, 0.083), dot(sub(p, l.thigh), d));
+  },
+  headSkin = (b) => (p) =>
+    Math.min(
+      egg(p, b.skull, b.head, [0.031, -0.018], [0.107, 0.117, 0.123]),
+      egg(p, b.skull, b.head, [0.11, 0.02], [0.096, 0.076, 0.112]),
+      egg(p, b.skull, b.head, [-0.05, 0.025], [0.07, 0.077, 0.078]),
+    ),
+  trunk = (b) => (p) =>
+    Math.min(
+      egg(p, b.ribs, b.chest, [0.02, 0], [0.158, 0.18, 0.118]),
+      egg(p, b.waist, b.pelvis, [0, 0], [0.138, 0.15, 0.104]),
+      egg(p, b.hip, b.pelvis, [0.05, 0], [0.156, 0.125, 0.115]),
+    ),
+  armSkin = (a, withHand) => {
+    const at = (q) => inHand(a, q),
+      hand = [
+        [at([0.018, 0, 0]), at([0.02, 0.08, 0]), 0.017, 0.013],
+        [at([-0.018, 0, 0]), at([-0.02, 0.08, 0]), 0.017, 0.013],
       ];
-    return [
-      path(
-        up,
-        `M${s(-0.16, -3)}C${s(-0.26, 8)} ${s(-0.2, 18)} ${s(-0.12, 25)}L${s(0.3, 25)}C${s(0.42, 15)} ${s(0.72, 13)} ${s(0.98, 9)}C${s(1.14, 6)} ${s(1.16, 0)} ${s(1.12, -3)}Z`,
-      ),
-      path(
-        so,
-        `M${s(-0.17, -2)}L${s(1.14, -2)}C${s(1.15, -7)} ${s(1.1, -8)} ${s(1.04, -8)}L${s(-0.1, -8)}C${s(-0.17, -8)} ${s(-0.18, -5)} ${s(-0.17, -2)}Z`,
-      ),
-    ];
-  };
-  // Trainer seen from the toes.
-  const shoeFront = (l, sd) => {
-    const transform = `translate(${P(l.ankle)}) rotate(${n(l.toeTurn || 0)}) scale(${sd} 1)`;
-    return [
-      path(C.shoe, "M-10-6C-14 2-18 9-17 17H17C17 9 13 2 9-6C5-10-6-10-10-6Z", { transform }),
-      path(C.sole, "M-18 14H18C19 19 18 21 15 21H-15C-18 21-19 19-18 14Z", { transform }),
-    ];
-  };
-  // Trainer seen from below: the whole sole, for a foot that rests on its top. l.sole is the way the toes point.
-  const shoeSole = (l, sd) => {
-    const transform = `translate(${P(l.ankle)}) rotate(${n(l.sole)}) scale(1 ${sd})`;
-    return [
-      path(
-        C.shoe,
-        "M-13 0C-13-12-2-14 10-12C24-11 34-17 48-17C62-17 70-9 70 1C70 11 61 16 49 15C35 14 24 12 10 12C-2 13-13 11-13 0Z",
-        { transform },
-      ),
-      path(
-        C.sole,
-        "M-9 0C-9-9-1-10 10-8.5C24-7.5 34-13 48-13C59-13 66-7 66 1C66 8 59 12 49 11C35 10 24 8 10 8.5C-1 9-9 8-9 0Z",
-        { transform },
-      ),
-      path(EDGE[C.sole], "M36-10L38 9L41 9L39-10.5ZM45-11.5L47 10L50 10L48-11.5ZM0-7L1 7L4 7L3-7Z", { transform }),
-    ];
-  };
-  const rim = (list) => [
-    ...list
-      .filter(([, a]) => !a.opacity)
-      .map(([g, a]) => [
-        g,
-        { ...a, fill: EDGE[a.fill], stroke: EDGE[a.fill], "stroke-width": 5, "stroke-linejoin": "round" },
-      ]),
-    ...list,
-  ];
-  const leg = (l, far, f, front, sd, part) => {
-    const dim = far && !front,
-      s = dim ? C.skinFar : C.skin,
-      c = dim ? C.shortsFar : C.shorts,
-      b = front ? 0 : f * 6;
-    const lower = [
-        limb(s, l.knee, 16.5, l.ankle, 8.5, front ? 4 : b > 0 ? 0 : 8, front ? 4 : b > 0 ? 8 : 0),
-        ...(l.sole !== undefined ? shoeSole(l, sd) : l.heel ? shoe(l, dim) : shoeFront(l, sd)),
-      ],
-      upper = [limb(s, l.hip, 27, l.knee, 16.5, 2, 2), limb(c, l.hip, 30, mix(l.hip, l.knee, 0.58), 25, 2, 2, 1)];
-    if (part) return rim(part === "thigh" ? upper : lower);
-    return rim(l.shinTop ? [...upper, ...lower] : [...lower, ...upper]);
-  };
-  // A mitten: a flat palm from the wrist running into long fingers, and a thumb. With no tip given, the hand carries on straight from the forearm.
-  const hand = (fill, l, side, shown) => {
-    const e =
-        l.tip || axes(l.elbow, l.hand)(1 + 27 / (Math.hypot(l.hand[0] - l.elbow[0], l.hand[1] - l.elbow[1]) || 1), 0),
-      at = axes(l.hand, e),
-      k = (l.thumb ?? shown) * side;
-    return [
-      blob(fill, [
-        at(-0.12, -6),
-        at(0.2, -7.6),
-        at(0.55, -7),
-        at(1.06, -4.6),
-        at(1.27, 0),
-        at(1.06, 4.6),
-        at(0.55, 7),
-        at(0.2, 7.6),
-        at(-0.12, 6),
-      ]),
-      limb(fill, at(0.1, -3 * k), 4.4, at(0.66, -13.5 * k), 2.9),
-    ];
-  };
-  const arm = (l, far, front, flat) => {
-    const dim = far && !front,
-      s = dim ? C.skinFar : C.skin;
-    return rim([
-      limb(s, l.sh, 13, l.elbow, 10, 1, 1),
-      limb(s, l.elbow, 10, l.hand, 6.2, 2, 2),
-      ...hand(s, l, far && front ? -1 : 1, flat || l.tip || l.h ? 0 : 1),
-      limb(dim ? C.topFar : C.sleeve, l.sh, 17, mix(l.sh, l.elbow, 0.5), 14.5, 1, 1, 1),
-    ]);
-  };
-  // farHook in a pose's order draws the forearm and hand again, on top: for an arm that hooks round the other one, upper arm behind it and forearm in front.
-  const hook = (l, far, front) => {
-    const m = arm(l, far, front),
-      n = m.length / 2,
-      part = m.slice(n + 1, n * 2 - 1); // the shapes come as edges, then fills: upper arm, forearm, hand, thumb, sleeve
-    return [...rim(part), limb(part[0][1].fill, mix(l.sh, l.elbow, 0.82), 10.2, l.elbow, 9.6)];
-  };
-  const head = (p) => {
-    const h = mix(p.sh, p.head, 0.9),
-      transform = `translate(${P(h)}) rotate(${n(p.tilt || 0)}) scale(1.08 1.08)`;
-    return [
-      path(
-        C.skin,
-        "M-22-4C-22-26-8-33 3-33C17-33 25-23 25-11C25-7 25-5 26-3C27.5 0 29 3 28.5 5C28 7 26 7 25.5 8.5C26 11 25 12 25 14C25 21 21 27 13 27C5 27-3 22-8 15C-16 12-22 6-22-4Z",
-        { transform },
-      ),
-      path(
-        C.hair,
-        "M-9 17C-20 16-28 5-28-8C-28-27-14-39 4-39C18-39 28-31 27-20C18-19 9-20 3-23C2-16-1-11-5-8C-4 0-6 6-9 17Z",
-        { transform },
-      ),
-      path(C.skin, "M-9-3C-9-8-1-8-1-2C-1 3-4 6-7 5C-9 4-9 1-9-3Z", { transform }),
-    ];
-  };
-  // Head from the front, or from behind with rear (all hair). turn (0..1) brings it round to the profile of the side view; dip (0..1) tips it down. Both outlines have the same number of points, so one flows into the other.
-  const FACE = [
-      [-22, -10],
-      [0, -28],
-      [22, -12],
-      [23.5, -3],
-      [24, 1],
-      [23.5, 5],
-      [22.5, 10],
-      [20, 15],
-      [13, 24.5],
-      [0, 28.5],
-      [-13, 24.5],
-      [-21, 13],
-      [-24, 0],
-    ],
-    PROFILE = [
-      [-20, -8],
-      [0, -32],
-      [22, -22],
-      [25, -8],
-      [30, 4],
-      [25.5, 8],
-      [25.5, 11.5],
-      [25, 16],
-      [20.5, 25],
-      [11, 27.5],
-      [0, 21],
-      [-8, 14],
-      [-19, 4],
-    ],
-    CROWN = [
-      [-25, 1],
-      [-27.5, -18],
-      [-17, -35],
-      [0, -39],
-      [17, -35],
-      [27.5, -18],
-      [25, 1],
-      [22, -8],
-      [18.5, -15.5],
-      [8, -20.5],
-      [-8, -20.5],
-      [-18.5, -15.5],
-      [-22, -8],
-    ],
-    NAPE = [...CROWN.slice(0, 7), [20, 14], [13, 19], [5, 21], [-5, 21], [-13, 19], [-20, 14]],
-    CROWNSIDE = [
-      [-10, 17],
-      [-27, 2],
-      [-26, -24],
-      [0, -39],
-      [18, -36],
-      [27.5, -24],
-      [26.5, -19],
-      [20, -20],
-      [12, -21],
-      [3, -22.5],
-      [1, -15],
-      [-4, -8],
-      [-5, 2],
-    ];
-  const headFront = (p) => {
-    const h = mix(p.sh, p.head, 0.9),
-      r = p.turn || 0,
-      d = p.dip || 0,
-      transform = `translate(${P(h)}) rotate(${n(p.tilt)}) scale(1.08)`,
-      to = (A, B) => A.map((a, i) => mix(a, B[i], r));
-    const skin = to(FACE, PROFILE).map(([x, y], i) => [x, y - (i > 7 && i < 11 ? d * 4 : 0)]),
-      hair = to(p.rear ? NAPE : CROWN, CROWNSIDE).map(([x, y], i) => [x, y + (i > 6 ? d * (i > 11 ? 5 : 11) : 0)]);
-    // The ear on the near side slides across the head; the other one goes behind the face.
-    const near = mix([-23, 0], [-5, -2], r),
-      far = mix([23, 0], [17, 0], r);
-    return [
-      path(
-        C.hair,
-        `M${n(-25 + r)} 2C-30-20-22-39 0-39C22-39 30-20 ${n(25 - r * 22)} 2C${n(22 - r * 24)} 10-22 ${n(10 + r * 7)} ${n(-25 + r)} 2Z`,
-        { transform },
-      ),
-      path(C.skin, "M0-8C6-9 7-2 5 3C3 8 0 8-2 6Z", {
-        transform: transform + ` translate(${P(far)}) scale(${n(1 - r * 0.95)} 1)`,
-      }),
-      ["path", { ...blob(C.skin, skin)[1], transform }],
-      ["path", { ...blob(C.hair, hair)[1], transform }],
-      path(C.skin, "M0-8C6-9 7-2 5 3C3 8 0 8-2 6Z", {
-        transform: transform + ` translate(${P(near)}) scale(${n(-1 + r * 0.1)} 1)`,
-      }),
-      path(C.neck, "M-2-4C-4 3-5 7-4 9C-2 11 3 11 4 9C5 7 3 3 2-4Z", {
-        transform: transform + ` translate(${n(r * 22)} ${n(d * 7)})`,
-        opacity: n(p.rear ? 0 : Math.max(0, 1 - r * 1.6)),
-      }),
-    ];
-  };
-  // Head from behind: hair, ears and the nape.
-  const headBack = (p) => {
-    const transform = `translate(${P(mix(p.sh, p.head, 0.9))}) rotate(${n(p.tilt)}) scale(1.08)`;
-    return [
-      path(C.skin, "M-22-6C-29-9-30 6-22 9H22C30 6 29-9 22-6Z", { transform }),
-      path(C.skin, "M-20 4C-18 20-12 27-10 30H10C12 27 18 20 20 4Z", { transform }),
-      path(C.hair, "M-24 2C-30-22-20-39 0-39C20-39 30-22 24 2C22 14 14 20 0 20C-14 20-22 14-24 2Z", { transform }),
-    ];
-  };
-  const box = (fill, x, y, w, h, rx = 0) => ["rect", { fill, x, y, width: w, height: h, rx }];
-  const scenes = {
-    wall: (x) => [box(C.wall, x, -900, 1400, 1397), box(C.wallEdge, x, -900, 8, 1397)],
-    wallLeft: (x) => [box(C.wall, x - 1400, -900, 1400, 1397), box(C.wallEdge, x - 8, -900, 8, 1397)],
-    door: (w) => [
-      box(C.wall, -900, -900, 1350 - w, 1397),
-      box(C.wall, 450 + w, -900, 1400, 1397),
-      box(C.wallEdge, 450 - w - 14, -900, 14, 1397),
-      box(C.wallEdge, 450 + w, -900, 14, 1397),
-    ],
-  };
-  return (p, t = 1) => {
-    const m = p.mid ?? 450,
-      front = p.view === "front",
-      { hip, sh } = p,
-      at = axes(hip, sh),
-      L = Math.hypot(sh[0] - hip[0], sh[1] - hip[1]),
-      nx = -(sh[1] - hip[1]) / L,
-      ny = (sh[0] - hip[0]) / L,
-      bend = front ? 0 : p.bend || 0;
-    const s = (h, o) => {
-      const q = at(h, o),
-        k = 4 * h * (1 - h) * bend;
-      return [q[0] + nx * k, q[1] + ny * k];
-    };
-    const arrow = (out) => {
-      if (p.push) {
-        const [j, dx, dy, a] = p.push,
-          o = p.at([j, dx, dy]),
-          st = {
-            stroke: C.hot,
-            opacity: n(p.arrow ?? 1),
-            "stroke-width": 9,
-            "stroke-linecap": "round",
-            "stroke-linejoin": "round",
-          };
-        out.push(
-          path("none", "M0 0H72m-20-17l20 17l-20 17", { ...st, transform: `translate(${P(o)}) rotate(${n(a)})` }),
-        );
-      }
-      return out;
-    };
-    const out = [["rect", { x: -900, y: -900, width: 2700, height: 2400, fill: C.bg }]];
-    if (p.scene && p.scene[0] !== "above") out.push(...scenes[p.scene[0]](p.scene[1]));
-    if (p.scene && p.scene[0] === "above")
-      out.push(
-        box(C.matEdge, p.scene[1], p.scene[2] + 7, p.scene[3], p.scene[4], 22),
-        box(C.mat, p.scene[1], p.scene[2], p.scene[3], p.scene[4], 22),
+    [...a.bends, a.thumbBend].forEach((c, j) => {
+      const [, B, , D] = fingerAt(j, c, a.grip[1], a.grip[2]).map(at);
+      hand.push(
+        [at(j === 4 ? [0.02, 0.016, 0.006] : [(1.5 - j) * 0.0178, 0.083, 0]), B, 0.0105, 0.01],
+        [B, D, 0.01, 0.0085],
       );
-    else
-      out.push(
-        path(C.mat, `M${m - 276} 497h552a9 9 0 0 1 0 18h-552a9 9 0 0 1 0-18Z`),
-        path(C.matEdge, `M${m - 284} 509h568a9 9 0 0 1-8 6h-552a9 9 0 0 1-8-6Z`),
+    });
+    if (!withHand) hand.length = 0; // hands that are linked or pressed together may touch
+    return (p) =>
+      Math.min(
+        cone(p, a.sh, mix(a.sh, a.el, 0.53), 0.0605, 0.0595),
+        cone(p, a.sh, a.el, 0.047, 0.037),
+        cone(p, a.el, a.wr, 0.041, 0.0245),
+        ...hand.map((h) => cone(p, ...h)),
       );
-    const feel = (on) =>
-      (p.feel || [])
-        .filter(
-          (f) => front || (!p.feelOver && /^far.(thigh|shin|sole)/.test(f[0]) ? "far" : /upper|fore/.test(f[0])) === on,
-        )
-        .flatMap(([b, h, o, rx, ry]) => {
-          const [A, B] = p.bone(b),
-            c = b === "torso" ? s(h, o) : p.at([b, h, o]),
-            transform = `translate(${P(c)}) rotate(${n((Math.atan2(B[1] - A[1], B[0] - A[0]) * 180) / Math.PI)})`,
-            v = 0.15 + 0.85 * t;
-          return [
-            ["ellipse", { rx: rx + 9, ry: ry + 9, fill: C.hot, opacity: n(v * 0.35), transform }],
-            ["ellipse", { rx, ry, fill: C.hot, opacity: n(v), transform }],
-          ];
-        });
-    if (front) {
-      const flat = p.scene?.[0] === "above";
-      const neck = limb(C.neck, s(0.98, 0), 17, mix(p.sh, p.head, 0.75), 14.5),
-        w = p.wide ?? 1,
-        z = p.sw ?? 1,
-        torso = blob(C.top, [
-          s(-0.09, -27 * w),
-          s(-0.06, -41 * w),
-          s(0.28, -35),
-          s(0.62, (-41 * (1 + z)) / 2),
-          s(0.86, -52 * z),
-          s(0.98, -41 * z),
-          s(1.06, -17),
-          s(1.06, 17),
-          s(0.98, 41 * z),
-          s(0.86, 52 * z),
-          s(0.62, (41 * (1 + z)) / 2),
-          s(0.28, 35),
-          s(-0.06, 41 * w),
-          s(-0.09, 27 * w),
-        ]);
-      const legOf = (k, part) => leg(p[k], k === "far", 1, 1, k === "far" ? -1 : 1, part),
-        legs = (part) => (p.legOrder || ["near", "far"]).flatMap((k) => legOf(k, part));
-      const parts = {
-        neck: () => rim([neck]),
-        torso: () => rim([torso]),
-        head: () => rim(p.rear && p.turn === undefined ? headBack(p) : headFront(p)),
-        near: () => arm(p.near, 0, 1, flat),
-        far: () => arm(p.far, 1, 1, flat),
-        farHook: () => hook(p.far, 1, 1),
-        legs: () => legs(),
-        thighs: () => legs("thigh"),
-        nearShin: () => legOf("near", "shin"),
-        farShin: () => legOf("far", "shin"),
-        feel,
-      };
-      for (const k of (p.order || "legs neck torso head feel near far").split(" ")) out.push(...parts[k]());
-    } else {
-      const T = Math.atan2(p.sh[1] - p.hip[1], p.sh[0] - p.hip[0]),
-        U = Math.atan2(p.hip[1] - p.near.knee[1], p.hip[0] - p.near.knee[0]);
-      let d = ((U - T + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
-      // The shirt's hem turns part of the way with the thigh, so it lies flat on the hips.
-      const hem = T + (p.legTop ? 0 : Math.sin(d) * 0.4),
-        hs = (h, o) => [
-          p.hip[0] + Math.cos(hem) * h - Math.sin(hem) * o,
-          p.hip[1] + Math.sin(hem) * h + Math.cos(hem) * o,
-        ];
-      const torso = blob(C.top, [
-          hs(-7, -28),
-          hs(0, -31),
-          s(0.2, -27),
-          s(0.42, -24),
-          s(0.7, -28),
-          s(0.93, -25),
-          s(1.08, -14),
-          s(1.13, 3),
-          s(1.05, 17),
-          s(0.8, 30),
-          s(0.55, 28),
-          s(0.3, 26),
-          hs(-1, 30),
-          hs(-7, 28),
-          hs(-8, 0),
-        ]),
-        near = leg(p.near, 0, 1);
-      out.push(
-        ...arm(p.far, 1),
-        ...leg(p.far, 1, 1),
-        ...feel("far"),
-        ...rim([limb(C.neck, s(0.98, 1), 16, mix(p.sh, p.head, 0.75), 12.5)]),
-        ...rim(head(p)),
-        ...(p.legTop ? [...rim([torso]), ...near] : [...near, ...rim([torso])]),
-        ...feel(false),
-        ...arm(p.near),
-        ...feel(true),
-      );
-    }
-    return arrow(out);
   };
-})();
-// Draw into an <svg>: build the shapes once, then change only the attributes that moved. The scenery is made of rects and stays put; the person goes in a group that mirror can turn.
-const paintFigure = (svg, p, t, mirror = "") => {
-  const shapes = drawFigure(p, t),
-    NS = "http://www.w3.org/2000/svg";
-  if (!svg.shapes) {
-    svg.replaceChildren();
-    const g = document.createElementNS(NS, "g");
-    g.setAttribute("transform", mirror);
-    svg.shapes = shapes.map(([tag]) => ({
-      el: (tag === "rect" ? svg : g).appendChild(document.createElementNS(NS, tag)),
-      was: {},
-    }));
-    svg.append(g);
-  }
-  shapes.forEach(([, at], i) => {
-    const { el, was } = svg.shapes[i];
-    for (const k in at) if (was[k] !== at[k]) el.setAttribute(k, (was[k] = at[k]));
-  });
+const outOf = (f, p) =>
+  unit([0, 1, 2].map((i) => f(p.map((x, k) => x + (k === i) * 0.002)) - f(p.map((x, k) => x - (k === i) * 0.002))));
+// The points of a hand that are looked at: [across to the thumb, along the fingers, out of the palm, thickness].
+const PALM = [
+  [0, 0, 0, 0.025],
+  [0.018, 0.045, 0, 0.021],
+  [-0.018, 0.045, 0, 0.021],
+  [0.022, 0.083, 0, 0.016],
+  [-0.022, 0.083, 0, 0.016],
+];
+const inHand = (h, q) => add(add(add(h.wr, h.thumb, q[0]), h.f, q[1]), h.palm, q[2]);
+// Finger 0 to 3, or the thumb (4), bent by c: the middle and end of its two bones. The shader bends them the same way.
+const fingerAt = (j, c, t, w) => {
+  const u = j - 1.5,
+    a = c * (0.9 + 0.03 * j),
+    b = a + c * 1.1,
+    l = [0.043, 0.048, 0.045, 0.036][j],
+    A = j === 4 ? [0.02, 0.016, 0.006] : [-u * 0.0178, 0.083, 0],
+    B =
+      j === 4
+        ? add(A, unit([0.35 + 0.75 * t, 1, 0.35 + 0.4 * c]), 0.046)
+        : add(A, [-u * w * 0.5, Math.cos(a), Math.sin(a)], l),
+    D =
+      j === 4
+        ? add(B, unit([0.05 + 0.55 * t, 1, 0.3 + 0.7 * c]), 0.034)
+        : add(B, [-u * w * 0.4, Math.cos(b), Math.sin(b)], l * 0.82),
+    r = j === 4 ? 0.012 : 0.0092;
+  return [mix(A, B, 0.5), B, mix(B, D, 0.5), D].map((q) => [...q, r]);
 };
-// Mix two poses: numbers move, names stay.
-const mixPose = (a, b, t) =>
+const LET = 0.002; // how far skin may press in
+// Move a hand that is inside the body out to its surface. A hand that holds on to the body (hold: 1) also comes down to it.
+const raise = (h, near) => {
+  for (let i = 0; i < 4; i++) {
+    let low = 9,
+      f,
+      p;
+    for (const q of PALM) {
+      const at = inHand(h, q);
+      for (const g of near) {
+        const d = g(at) - q[3] + LET;
+        if (d < low) [low, f, p] = [d, g, at];
+      }
+    }
+    if (low > 0) low = low < 0.05 ? low * h.hold : 0;
+    if (Math.abs(low) < 0.0005) return;
+    h.wr = add(h.wr, outOf(f, p), -low);
+  }
+};
+// Bend each finger as far as asked, or until it touches.
+const wrap = (h, near) =>
+  [0, 1, 2, 3, 4].map((j) => {
+    const [c, t, w] = h.grip,
+      clear = (c) => fingerAt(j, c, t, w).every((q) => near.every((g) => g(inHand(h, q)) > q[3] - LET));
+    if (clear(c)) return c;
+    let bad = c,
+      good = c;
+    while (good > -0.7 && !clear(good)) ((bad = good), (good -= 0.12));
+    for (let i = 0; i < 5; i++) {
+      const m = (bad + good) / 2;
+      clear(m) ? (good = m) : (bad = m);
+    }
+    return good;
+  });
+// The elbow goes round the arm's line until the arm is clear too: the push it needs.
+const nudge = (a, near) => {
+  let low = 0,
+    g,
+    at;
+  for (const [q, r] of [
+    [a.el, 0.036],
+    [mix(a.sh, a.el, 0.75), 0.04],
+    [mix(a.el, a.wr, 0.35), 0.036],
+    [mix(a.el, a.wr, 0.7), 0.029],
+  ])
+    for (const n of near) {
+      const d = n(q) - r + LET;
+      if (d < low) [low, g, at] = [d, n, q];
+    }
+  return low ? mul(outOf(g, at), -low * 7) : [0, 0, 0];
+};
+// Work out a whole movement at once, at a few moments of it, so that hands glide over the body instead of jumping. poses: those moments.
+const keepOn = (poses) => {
+  const zero = [0, 0, 0],
+    keep = poses.map((p) =>
+      [p.right, p.left].map((s) => ({ move: zero, turn: zero, bends: Array(5).fill(s.curl ?? 0.3) })),
+    ),
+    smooth = (k) =>
+      [0, 1].forEach((j) => {
+        const was = keep.map((q) => q[j][k]);
+        keep.forEach((q, i) => (q[j][k] = mix(was[i], mix(was[i - 1] || was[i], was[i + 1] || was[i], 0.5), 0.5)));
+      });
+  for (let round = 0; round < 9; round++) {
+    poses.forEach((p, i) => {
+      const b = solve({ ...p, keep: keep[i] }),
+        skins = [...b.legs.flatMap((l) => [legSkin(l), legCloth(l)]), headSkin(b), trunk(b), (q) => q[1]]; // the last one is the floor
+      b.arms.forEach((a, j) => {
+        const other = armSkin(b.arms[1 - j], a.hold),
+          near = skins.filter((g) => g(a.wr) < 0.22),
+          arms = b.arms[1 - j].hold > a.hold || (j === 0 && b.arms[1].hold === a.hold) ? [] : [other],
+          h = { ...a },
+          k = keep[i][j];
+        if (round === 8) return (k.bends = wrap(h, [...near, ...arms]));
+        raise(h, [...near, ...arms]);
+        k.move = add(k.move, sub(h.wr, a.wr));
+        k.turn = add(k.turn, nudge(a, [...skins.slice(0, -1).filter((g) => g(a.el) < 0.3), ...arms]));
+      });
+    });
+    if (round < 6) (smooth("move"), smooth("turn"));
+  }
+  (smooth("move"), smooth("turn"), smooth("bends"));
+  return keep;
+};
+const solve = (p) => {
+  const pelvis = facing(p.up, p.front),
+    chest = facing(p.chestUp, p.chestFront),
+    head = facing(p.headUp, p.headFront),
+    joint = (sd) => add(add(hip, pelvis.r, 0.088 * sd), pelvis.u, -0.01),
+    sides = [p.right, p.left];
+  // A knee on the floor (knee) stays there, and the hips swing over it.
+  let hip = p.hip;
+  const down = sides.filter((s) => s.knee).length;
+  for (let i = 0; i < 6; i++)
+    sides.forEach((s, j) => {
+      if (!s.knee) return;
+      const d = sub(joint(j ? -1 : 1), s.knee);
+      hip = add(hip, d, (BONE.thigh / Math.hypot(...d) - 1) / down);
+    });
+  const bow = unit(add(pelvis.u, chest.u)),
+    waist = add(add(hip, pelvis.u, 0.1), bow, 0.07),
+    ribs = add(add(waist, bow, 0.06), chest.u, 0.1),
+    neck = add(ribs, chest.u, 0.165),
+    skull = add(
+      add(add(neck, chest.f, p.glide || 0), unit(add(add(chest.u, head.u), chest.f, 0.35)), 0.064),
+      head.u,
+      0.128,
+    );
+  const legs = sides.map((s, j) => {
+    const sd = j ? -1 : 1,
+      top = joint(sd);
+    let l;
+    if (s.knee) {
+      const down = unit(sub(s.ankle, s.knee));
+      l = { mid: s.knee, end: add(s.knee, down, BONE.shin), p: unit(sub(unit(sub(s.knee, top)), down)) };
+    } else l = reach(top, s.ankle, BONE.thigh, BONE.shin, s.bend);
+    const n0 = unit(s.instep),
+      t0 = square(s.toe, n0);
+    let t, n;
+    const hold = () => ([t, n] = holdFoot(unit(sub(l.mid, l.end)), t0, n0));
+    hold();
+    // A foot lying on its top: the ankle rises until the toes just rest on the floor.
+    for (let i = 0; s.rest && i < 12; i++) {
+      const low = add(add(l.end, t, TOES[1]), n, TOES[0])[1] - 0.011,
+        d = sub(l.end, l.mid);
+      l.end = add(l.mid, unit([d[0], d[1] - low * 0.8, d[2]]), BONE.shin);
+      hold();
+    }
+    return {
+      hip: top,
+      thigh: mix(top, l.mid, 0.5),
+      knee: l.mid,
+      shin: mix(l.mid, l.end, 0.5),
+      ankle: l.end,
+      kneecap: l.p,
+      toe: t,
+      top: n,
+      out: mul(cross(t, n), sd),
+      tuck: s.tuck || 0,
+    };
+  });
+  const arms = [];
+  // A hand can hold on to the body: ["right.knee", x, y, z] is a place beside that joint, while "head" and "right.thigh" count along the head or thigh.
+  const place = (h) => {
+    if (typeof h[0] !== "string") return h;
+    const [side, part] = h[0].split("."),
+      j = +(side === "left"),
+      v = h.slice(1);
+    if (side === "head") return add(add(add(skull, head.f, v[0]), head.u, v[1]), head.r, v[2]);
+    if (part === "elbow") return add(arms[j].el, v);
+    const l = legs[j];
+    return part === "thigh"
+      ? add(add(add(l.thigh, unit(sub(l.knee, l.hip)), v[0]), l.kneecap, v[1]), [0, 0, v[2]])
+      : add(l[part], v);
+  };
+  const arm = (s, j) => {
+    const sd = j ? -1 : 1;
+    let sh = add(add(neck, chest.u, -0.064), chest.r, 0.154 * sd);
+    const to = s.grab ? mix(place(s.grab[0]), place(s.grab[1]), s.grab[2]) : place(s.hand),
+      way = unit(s.swing || sub(to, sh)),
+      high = Math.max(0, dot(way, chest.u));
+    // the shoulder goes along with the arm
+    sh = add(add(add(sh, chest.u, 0.055 * high), chest.r, -0.03 * sd * high), chest.f, 0.045 * dot(way, chest.f));
+    const aim = s.swing ? add(sh, s.swing) : to,
+      f = unit(s.fingers || sub(aim, sh)),
+      palm = square(s.palm, f),
+      h = {
+        sh,
+        wr: aim,
+        f,
+        palm,
+        thumb: mul(cross(f, palm), sd),
+        grip: [s.curl ?? 0.3, s.thumb ?? 0.4, s.spread ?? 0.15],
+      },
+      held = (h) => +(typeof h[0] === "string"),
+      fix = p.keep?.[j], // what keeps this arm on the surface
+      to2 = fix ? add(aim, fix.move) : aim,
+      l = reach(sh, to2, BONE.upper, BONE.fore, add(square(s.elbow, unit(sub(to2, sh))), fix?.turn || [0, 0, 0]));
+    arms[j] = {
+      ...h,
+      bow: l.p,
+      el: l.mid,
+      wr: l.end,
+      bends: fix?.bends.slice(0, 4) || Array(4).fill(h.grip[0]),
+      thumbBend: fix ? fix.bends[4] : h.grip[0],
+      hold: s.grab ? held(s.grab[0]) * (1 - s.grab[2]) + held(s.grab[1]) * s.grab[2] : held(s.hand),
+      short: Math.hypot(...sub(l.end, to2)),
+    };
+  };
+  const first = +/elbow/.test(p.right.hand + p.right.grab); // an arm that is held comes before the one that holds it
+  arm(sides[first], first);
+  arm(sides[1 - first], 1 - first);
+  return { hip, waist, ribs, neck, skull, pelvis, chest, head, legs, arms };
+};
+
+// ---- Between the two ends of a stretch ----
+const ease = (x) => ((x = Math.min(1, Math.max(0, x))), x * x * x * (x * (6 * x - 15) + 10));
+// The movement flows out from the hips: the chest follows them a touch later, and the head after that.
+const LATE = { chestUp: 0.05, chestFront: 0.05, headUp: 0.09, headFront: 0.09 };
+const full = (q) => ({
+  chestUp: q.up,
+  chestFront: q.front,
+  headUp: q.chestUp || q.up,
+  headFront: q.chestFront || q.front,
+  ...q,
+});
+const blend = (a, b, t) =>
   Array.isArray(a)
-    ? a.map((v, i) => mixPose(v, b[i], t))
+    ? mix(a, b, t)
     : typeof a === "number"
       ? a + (b - a) * t
-      : a && typeof a === "object"
-        ? Object.fromEntries(Object.keys(a).map((k) => [k, mixPose(a[k], b[k] ?? a[k], t)]))
-        : a;
-// Everything outside from and to (view, scene, feel ...) is shared by the whole movement. to only lists what changes.
-const jointsAt = (P, t) => {
-  const { from, to, ...rest } = P,
-    join = (a, b) => {
-      const o = { ...a };
-      for (const k in b)
-        o[k] = b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) ? join(a[k] || {}, b[k]) : b[k];
-      return o;
-    };
-  P.full ??= join(from, to);
-  return solve({ ...rest, ...mixPose(from, P.full, t) });
+      : Object.fromEntries(Object.keys({ ...a, ...b }).map((k) => [k, blend(a[k] ?? b[k], b[k] ?? a[k], t)]));
+const endsOf = (P) => {
+  if (P.ends) return P.ends;
+  const to = { ...P.from, ...P.to };
+  for (const s of ["right", "left"]) to[s] = { ...P.from[s], ...P.to[s] };
+  return (P.ends = [full(P.from), full(to)]);
 };
-// Zoom so the whole movement fills the picture, from above the head to below the mat.
-const viewOf = (P) => {
-  if (P.view4) return P.view4;
-  let l = 1e9,
-    t = 1e9,
-    r = -1e9,
-    b = 530;
-  const add = (q, d) => {
-    if (q) {
-      l = Math.min(l, q[0] - d);
-      r = Math.max(r, q[0] + d);
-      t = Math.min(t, q[1] - d);
-      if (P.scene?.[0] === "above") b = Math.max(b, q[1] + d);
+const MOMENTS = 14;
+const poseAt = (P, x) => {
+  const p = poseOf(P, x),
+    keep = (P.keep ??= keepOn(Array.from({ length: MOMENTS + 1 }, (_, i) => poseOf(P, i / MOMENTS)))),
+    i = Math.min(MOMENTS - 1, Math.floor(x * MOMENTS)),
+    t = x * MOMENTS - i,
+    [a, b, c, d] = [-1, 0, 1, 2].map((k) => keep[Math.min(MOMENTS, Math.max(0, i + k))]);
+  // a smooth curve through the moments
+  const curve = (a, b, c, d) =>
+    b.map(
+      (v, k) =>
+        v + (t * (c[k] - a[k] + t * (2 * a[k] - 5 * v + 4 * c[k] - d[k] + t * (3 * (v - c[k]) + d[k] - a[k])))) / 2,
+    );
+  p.keep = [0, 1].map((j) =>
+    Object.fromEntries(["move", "turn", "bends"].map((k) => [k, curve(a[j][k], b[j][k], c[j][k], d[j][k])])),
+  );
+  return p;
+};
+const poseOf = (P, x) => {
+  const [a, b] = endsOf(P),
+    o = {};
+  for (const k in a) o[k] = blend(a[k], b[k], ease((x - (LATE[k] || 0)) / 0.88));
+  // A hand that moves freely swings round its shoulder; one on the floor slides along it.
+  P.arms ??= [solve(a).arms, solve(b).arms];
+  ["right", "left"].forEach((s, j) => {
+    const h = [a[s].hand, b[s].hand];
+    if (h[0].every((v, i) => v === h[1][i]) || h.every((q) => typeof q[0] === "number" && q[1] < 0.06)) return;
+    if (h.some((q) => typeof q[0] === "string")) return (o[s].grab = [...h, ease(x / 0.88)]);
+    const [u, v] = h.map((q, i) => sub(q, P.arms[i][j].sh)),
+      t = ease(x / 0.88);
+    o[s].swing = mul(unit(mix(unit(u), unit(v), t)), Math.hypot(...u) * (1 - t) + Math.hypot(...v) * t);
+  });
+  return o;
+};
+// The other side: the same movement in a mirror that stands along the middle of the body.
+const swapSides = { right: "left", left: "right" };
+const flip = (v) =>
+  Array.isArray(v)
+    ? typeof v[0] === "string"
+      ? [v[0].replace(/right|left/, (s) => swapSides[s]), v[1], v[2], -v[3]]
+      : v.map((x, i) => (i % 3 === 2 && x ? -x : x))
+    : v && typeof v === "object"
+      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [swapSides[k] || k, flip(x)]))
+      : v;
+const otherOf = (P) =>
+  (P.other ??= {
+    ...P,
+    ends: null,
+    arms: null,
+    keep: null,
+    from: flip(P.from),
+    to: flip(P.to),
+    push: P.push && flip(P.push),
+    walls: P.walls?.map((w) => [w[0], w[1], -w[2], w[3], w[4], w[5]]),
+    feel: P.feel.replace(/right|left/g, (s) => swapSides[s]),
+  });
+
+// Where a stretch is felt: the ends of a line along the muscle, then how wide it glows.
+const along = (a, b, from, to, out, k) => [add(mix(a, b, from), out, k), add(mix(a, b, to), out, k)];
+const MUSCLE = {
+  quad: (l) => [...along(l.hip, l.knee, 0.3, 0.8, l.kneecap, 0.065), 0.075],
+  hamstring: (l) => [...along(l.hip, l.knee, 0.3, 0.8, l.kneecap, -0.065), 0.078],
+  calf: (l) => [...along(l.knee, l.ankle, 0.15, 0.5, l.kneecap, -0.048), 0.062],
+  soleus: (l) => [...along(l.knee, l.ankle, 0.45, 0.85, l.kneecap, -0.035), 0.055],
+  shin: (l) => [...along(l.knee, l.ankle, 0.35, 1, l.kneecap, 0.035), 0.05],
+  sole: (l) => [add(l.ankle, l.top, -0.07), add(add(l.ankle, l.top, -0.07), l.toe, 0.1), 0.05],
+  thigh: (l, b, sd) => [
+    ...along(l.hip, l.knee, 0.25, 0.75, mul(cross(unit(sub(l.knee, l.hip)), l.kneecap), sd), -0.055),
+    0.08,
+  ], // the inside of it
+  hip: (l, b) => [
+    add(add(l.hip, b.pelvis.f, 0.09), b.pelvis.u, 0.01),
+    add(mix(l.hip, l.knee, 0.45), l.kneecap, 0.08),
+    0.08,
+  ], // the front of it
+  seat: (l, b, sd) => [
+    add(add(l.hip, b.pelvis.f, -0.09), b.pelvis.r, 0.02 * sd),
+    add(add(l.hip, b.pelvis.r, 0.07 * sd), b.pelvis.f, -0.05),
+    0.09,
+  ],
+  side: (l, b, sd) => [
+    add(add(b.hip, b.pelvis.r, 0.15 * sd), b.pelvis.u, 0.1),
+    add(add(b.ribs, b.chest.r, 0.155 * sd), b.chest.u, 0.02),
+    0.09,
+  ],
+  flank: (l, b, sd) => [
+    add(add(b.hip, b.pelvis.r, 0.15 * sd), b.pelvis.u, -0.05),
+    add(add(b.hip, b.pelvis.r, 0.14 * sd), b.pelvis.u, 0.12),
+    0.08,
+  ],
+  lats: (l, b, sd) => [
+    add(add(b.ribs, b.chest.r, 0.14 * sd), b.chest.u, -0.06),
+    add(add(b.ribs, b.chest.r, 0.15 * sd), b.chest.u, 0.1),
+    0.08,
+  ],
+  chest: (l, b, sd, a) => [
+    add(add(add(b.ribs, b.chest.r, 0.1 * sd), b.chest.u, 0.09), b.chest.f, 0.09),
+    add(a.sh, b.chest.f, 0.05),
+    0.07,
+  ],
+  shoulder: (l, b, sd, a) => [add(a.sh, b.chest.f, -0.03), mix(a.sh, a.el, 0.4), 0.08],
+  biceps: (l, b, sd, a) => [mix(a.sh, a.el, 0.35), mix(a.sh, a.el, 0.95), 0.06],
+  triceps: (l, b, sd, a) => [mix(a.sh, a.el, 0.2), mix(a.sh, a.el, 0.75), 0.07],
+  forearm: (l, b, sd, a) => [mix(a.el, a.wr, 0.15), mix(a.el, a.wr, 0.7), 0.05],
+  neckside: (l, b, sd) => [
+    add(add(b.neck, b.chest.r, 0.06 * sd), b.chest.u, 0.035),
+    add(add(b.skull, b.head.r, 0.055 * sd), b.head.u, -0.1),
+    0.055,
+  ],
+  back: (l, b) => [add(b.waist, b.pelvis.f, -0.1), add(b.ribs, b.chest.f, -0.11), 0.095],
+  lowback: (l, b) => [add(add(b.hip, b.pelvis.u, 0.08), b.pelvis.f, -0.1), add(b.waist, b.pelvis.f, -0.1), 0.09],
+  upperback: (l, b) => [add(b.ribs, b.chest.f, -0.12), add(add(b.ribs, b.chest.u, 0.12), b.chest.f, -0.1), 0.1],
+  belly: (l, b) => [add(add(b.hip, b.pelvis.u, 0.1), b.pelvis.f, 0.11), add(b.waist, b.pelvis.f, 0.1), 0.09],
+  front: (l, b, sd) => [
+    add(add(add(b.hip, b.pelvis.r, 0.12 * sd), b.pelvis.u, 0.12), b.pelvis.f, 0.06),
+    add(add(b.ribs, b.chest.r, 0.13 * sd), b.chest.f, 0.06),
+    0.08,
+  ],
+  nape: (l, b) => [
+    add(add(b.neck, b.chest.f, -0.05), b.chest.u, 0.03),
+    add(add(b.skull, b.head.f, -0.075), b.head.u, -0.1),
+    0.055,
+  ],
+  throat: (l, b) => [
+    add(add(b.neck, b.chest.f, 0.05), b.chest.u, 0.045),
+    add(add(b.skull, b.head.f, 0.02), b.head.u, -0.13),
+    0.05,
+  ],
+};
+const feelOf = (P, b) =>
+  P.feel.split(", ").map((x) => {
+    const [side, name] = x.includes(" ") ? x.split(" ") : ["right", x],
+      j = +(side === "left");
+    return MUSCLE[name](b.legs[j], b, j ? -1 : 1, b.arms[j]);
+  });
+
+// ---- The body, drawn by the graphics chip ----
+// The body is a set of soft shapes: capsule, cone (a capsule with two sizes) and egg, with join to melt two into one skin and cut to take one from another.
+// A net of points is laid round every bone. For each point, the chip walks out from the bone until it leaves the body (surface), so the skin fits every pose,
+// and the triangles between the points have sharp, smooth edges at any size.
+const NAMES = `#version 300 es
+precision highp float;precision highp int;
+uniform vec3 eye,ray,su,sr,sun;uniform float zoom,wide,glow;
+uniform vec3 hip,waist,ribs,neck,skull,pu,pf,pr,cu,cf,cr,hu,hf,hr,warm;
+uniform vec3 top[2],knee[2],ankle[2],cap[2],toe[2],up[2],side[2],sh[2],el[2],wr[2],bow[2],fin[2],palm[2],thumb[2],grip[2];uniform vec4 bends[2];
+uniform float tuck[2];
+uniform vec4 mat,feelA[4],feelB[4],arrow[2];uniform vec3 wallC[2],wallS[2];
+uniform vec3 skin,shirt,shorts,hair,matC,back,wall,hot;
+uniform ivec3 part; // which piece, which side or number, which finger, toe or face
+float capsule(vec3 p,vec3 a,vec3 b,float r){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.))-r;}
+vec3 in3(vec3 p,vec3 x,vec3 y,vec3 z){return vec3(dot(p,x),dot(p,y),dot(p,z));}
+float join(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*h*k/6.;}
+float cut(float a,float b,float k){return -join(-a,b,k);}
+// Where hair grows (below 0): behind the forehead, above the nape and round the ears.
+float hairline(vec3 q){
+  float d=join(q.z-.012,.08+.01*cos(q.x*26.)-.12*q.x-q.y,.01);
+  d=cut(cut(d,q.y+.037-.2*(q.z+.03),.012),max(q.y+.002,-.03-q.z),.01);
+  return cut(d,length(vec3((abs(q.x)-.088)*.6,q.y+.01,q.z+.004))-.031,.008);}`;
+const NET = `${NAMES}
+layout(location=0)in vec3 q;layout(location=1)in vec3 m;out vec3 P,N;out vec2 light;
+float cone(vec3 p,vec3 a,vec3 b,float r,float s){
+  p-=a;b-=a;float l=dot(b,b),d=r-s,c=l-d*d,y=dot(p,b),z=y-l;vec3 q=p*l-b*y;
+  float x=dot(q,q),k=sign(d)*d*d*x;
+  if(sign(z)*c*z*z*l>k)return sqrt(x+z*z*l)/l-s;
+  if(sign(y)*c*y*y*l<k)return sqrt(x+y*y*l)/l-r;
+  return (sqrt(x*c/l)+y*d)/l-r;}
+float egg(vec3 p,vec3 r){float k=length(p/r);return k*(k-1.)/length(p/(r*r));}
+float hand(vec3 p,int i){
+  vec3 q=in3(p-wr[i],thumb[i],fin[i],palm[i]);
+  float far=capsule(q,vec3(0),vec3(.008,.11,.025),.062);if(far>.03)return far;
+  float c=grip[i].x,t=grip[i].y,s=grip[i].z,d,f=9.;
+  vec3 e=abs(q-vec3(0,.052,0))-vec3(.026,.03,.004);
+  d=length(max(e,0.))+min(max(e.x,max(e.y,e.z)),0.)-.0125;
+  d=join(d,cone(q,vec3(0,-.012,0),vec3(0,.04,0),.0225,.022),.03);
+  for(int j=0;j<4;j++){
+    float u=float(j)-1.5,l=j==0?.043:j==1?.048:j==2?.045:.036,a=bends[i][j]*(.9+.03*float(j)),b=a+bends[i][j]*1.1;
+    vec3 A=vec3(-u*.0178,.083,0),B=A+l*vec3(-u*s*.5,cos(a),sin(a)),C=B+l*.82*vec3(-u*s*.4,cos(b),sin(b));
+    f=join(f,min(capsule(q,A,B,.0104),cone(q,B,C,.0102,.0083)),.0035);}
+  vec3 A=vec3(.02,.016,.006),B=A+.046*normalize(vec3(.35+.75*t,1.,.35+.4*c)),C=B+.034*normalize(vec3(.05+.55*t,1.,.3+.7*c));
+  return join(join(d,f,.014),min(cone(q,A,B,.0165,.0122),cone(q,B,C,.0122,.0095)),.014);}
+float foot(vec3 p,int i){
+  vec3 q=in3(p-ankle[i],side[i],up[i],toe[i]),w=vec3(q.x/1.28,q.yz);
+  float far=capsule(q,vec3(0,-.03,-.02),vec3(0,-.045,.12),.062);if(far>.03)return far;
+  float d=join(cone(w,vec3(0,-.036,-.03),vec3(0,-.052,.088),.034,.021),cone(w,vec3(0,-.01,-.004),vec3(-.004,-.046,.075),.031,.02),.03),f=9.;
+  for(int j=0;j<5;j++){
+    float u=float(j),r=j==0?.0148:.0108-.0004*u,l=j==0?.044:.04-.0045*u;
+    vec3 A=vec3(-.03+u*.0152,-.056,.102-u*u*.0016);
+    f=join(f,capsule(q,A,A+l*vec3(.02,sin(tuck[i]),cos(tuck[i])),r),.004);}
+  return cut(join(d,f,.018),q.y+.0735,.006);}
+float face(vec3 q){
+  float d=join(egg(q-vec3(0,.018,-.008),vec3(.083,.098,.098)),egg(q-vec3(0,-.045,.022),vec3(.062,.068,.066)),.06);
+  d=join(d,cone(q,vec3(0,.004,.086),vec3(0,-.022,.099),.0075,.0125),.018);
+  return join(d,egg(vec3(abs(q.x)-.084,q.y+.008,q.z+.008),vec3(.01,.026,.017)),.01);}
+float hairs(vec3 q){
+  float d=egg(q-vec3(0,.028,-.016),vec3(.0905,.1,.105)),t=join(egg(q-vec3(.006,.09,.012),vec3(.078,.05,.092)),egg(q-vec3(.016,.112,.05),vec3(.056,.034,.05)),.035);
+  t+=.0016*sin((q.x-q.z*.45)*150.+3.*sin(q.z*38.))*smoothstep(.07,.11,q.y);
+  d=join(d,t,.022);
+  return cut(d,-.0015-hairline(q),.008);}
+float rough(vec3 p){
+  float d=min(capsule(p,hip,ribs,.125),min(capsule(p,ribs,skull,.07),length(p-skull)-.105));
+  for(int i=0;i<2;i++){
+    d=min(d,min(min(capsule(p,top[i],knee[i],.062),capsule(p,knee[i],ankle[i],.04)),min(capsule(p,sh[i],el[i],.043),capsule(p,el[i],wr[i],.028))));
+    d=min(d,min(capsule(p,ankle[i]-up[i]*.035-toe[i]*.02,ankle[i]-up[i]*.05+toe[i]*.12,.026),capsule(p,wr[i],wr[i]+fin[i]*.09+palm[i]*.02,.022)));}
+  return min(d,capsule(p,sh[0],sh[1],.06));}
+float box(vec3 p,vec3 s,float r){p=abs(p)-s+r;return length(max(p,0.))+min(max(p.x,max(p.y,p.z)),0.)-r;}
+vec2 room(vec3 p){
+  vec2 c=abs(p.xz-mat.xy)-mat.zw+.05,w=vec2(length(max(c,0.))+min(max(c.x,c.y),0.)-.05,abs(p.y+.012)-.012)+.006;
+  vec2 r=vec2(length(max(w,0.))+min(max(w.x,w.y),0.)-.006,5);
+  if(p.y+.024<r.x)r=vec2(p.y+.024,6);
+  for(int i=0;i<2;i++)if(wallS[i].x>0.){float d=box(p-wallC[i],wallS[i],.012);if(d<r.x)r=vec2(d,7);}
+  return r;}
+float leg(vec3 p,int i){
+  vec3 a=top[i],k=knee[i],n=ankle[i],b=cap[i];
+  float l=join(cone(p,a,k,.08,.0465),cone(p,mix(a,k,.3)+b*.012,mix(a,k,.72)+b*.009,.066,.05),.05);
+  float c=join(cone(p,k,n,.0435,.0295),cone(p,mix(k,n,.2)-b*.013,mix(k,n,.44)-b*.013,.0425,.0385),.07);
+  return join(join(join(l,c,.04),length(p-k-b*.014)-.036,.04),foot(p,i),.03);}
+float arm(vec3 p,int i){
+  vec3 e=el[i],w=wr[i],A=sh[i],F=normalize(w-e);
+  return join(join(cone(p,A,e,.047,.036),join(cone(p,e,w,.036,.0235),cone(p,e+F*.03,e+F*.1,.0385,.034),.03),.022),hand(p,i),.022);}
+float head(vec3 p){return join(face(in3(p-skull,hr,hu,hf)/1.13)*1.13,cone(p,neck-cu*.03,skull-hu*.05-hf*.022,.052,.045),.028);}
+float shirts(vec3 p){
+  vec3 u=normalize(pu+cu),a=in3(p-ribs,cr,cu,cf),c=in3(p-hip,pr,pu,pf);
+  float b=join(egg(a-vec3(0,.02,-.004),vec3(.158,.18,.112)),egg(in3(p-waist,normalize(pr+cr),u,normalize(pf+cf)),vec3(.134,.15,.1)),.09),t=9.;
+  b=join(b,egg(c-vec3(0,.055,.004),vec3(.156,.125,.113)),.09);
+  b=join(b,egg(vec3(abs(a.x)-.062,a.y-.05,a.z-.058),vec3(.075,.052,.04)),.06);
+  b=join(b,capsule(p,mix(sh[0],sh[1],.1)-cu*.004,mix(sh[1],sh[0],.1)-cu*.004,.052),.085);
+  b=join(b,cone(p,neck-cu*.045,neck+cu*.02,.086,.05),.075);
+  for(int i=0;i<2;i++){
+    vec3 d=normalize(el[i]-sh[i]);float v=cone(p,sh[i],sh[i]+d*.19,.0605,.0595);
+    if(part.x==9)v=cut(v,dot(sh[i]+d*.11-p,d),.01); // the net of the chest stops short of the sleeve's edge
+    t=join(t,v,.045);}
+  return join(b,t,.045);}
+float pants(vec3 p){
+  vec3 c=in3(p-hip,pr,pu,pf);float o=9.;
+  for(int i=0;i<2;i++){
+    vec3 a=top[i],d=knee[i]-a;float v=cone(p,a,a+d*.62,.098,.083);
+    if(part.x==11)v=cut(v,dot(a+d*.38-p,normalize(d)),.01);
+    o=join(o,v,.045);}
+  o=join(o,join(egg(c-vec3(0,.035,.004),vec3(.152,.125,.108)),length(vec3(abs(c.x)-.068,c.y+.022,c.z+.05))-.08,.06),.05);
+  return part.x==11?cut(o,.125-c.y,.01):o;}
+float shape(vec3 p){
+  int k=part.x,i=part.y;
+  if(k==0||k==1)return leg(p,i);
+  if(k==2)return foot(p,i);
+  if(k==3||k==4)return arm(p,i);
+  if(k==5)return hand(p,i);
+  if(k==6)return face(in3(p-skull,hr,hu,hf)/1.13)*1.13; // the neck's net melts the two together
+  if(k==7)return head(p);
+  if(k==8)return hairs(in3(p-skull,hr,hu,hf)/1.13)*1.13;
+  if(k<11)return shirts(p);
+  return pants(p);}
+// Along two bones, a to b to c, rounded at the joint. s goes from 0 to 1. C: the place on the bone, T: along it, X: toward pole.
+void bones(vec3 a,vec3 b,vec3 c,vec3 pole,float s,float w,out vec3 C,out vec3 T,out vec3 X){
+  vec3 A=normalize(b-a),B=normalize(c-b);float l=length(b-a),d=s*(l+length(c-b)),u=clamp((d-l+w)/(2.*w),0.,1.);
+  C=d<l-w?a+A*d:d>l+w?b+B*(d-l):mix(mix(b-A*w,b,u),mix(b,b+B*w,u),u);
+  T=normalize(mix(A,B,u));X=normalize(pole-T*dot(pole,T));}
+// far: how far out to look. from: where to start looking.
+void bone(float s,out vec3 C,out vec3 T,out vec3 X,out float far,out float from){
+  int k=part.x,i=part.y,j=part.z;from=.03;
+  if(k==0){vec3 a=top[i],n=ankle[i];bones(a,knee[i],n+normalize(n-knee[i])*.012,cap[i],s,.05,C,T,X);far=mix(.12,.065,smoothstep(.3,.6,s));from=mix(.07,.035,s);}
+  else if(k==1){C=ankle[i]+up[i]*mix(-.036,-.05,s)+toe[i]*mix(-.03,.085,s);T=toe[i];X=up[i];far=.062;from=.03;}
+  else if(k==2){float u=float(j),l=j==0?.044:.04-.0045*u;vec3 A=vec3(-.03+u*.0152,-.056,.102-u*u*.0016),B=A+l*vec3(.02,sin(tuck[i]),cos(tuck[i]));
+    A=mix(A,B,s);C=ankle[i]+side[i]*A.x+up[i]*A.y+toe[i]*A.z;T=normalize(toe[i]*cos(tuck[i])+up[i]*sin(tuck[i]));X=side[i];far=j==0?.02:.0145;from=.005;}
+  else if(k==3){bones(sh[i],el[i],wr[i],bow[i],s,.04,C,T,X);far=.06;from=.036;}
+  else if(k==4){C=wr[i]+fin[i]*mix(-.004,.078,s);T=fin[i];X=thumb[i];far=.055;from=.016;}
+  else if(k==5){
+    float c=grip[i].x,t=grip[i].y,w=grip[i].z,u=float(j)-1.5,l=j==0?.043:j==1?.048:j==2?.045:.036,e=j<4?bends[i][j]:0.,a=e*(.9+.03*float(j)),b=a+e*1.1;
+    vec3 A=vec3(-u*.0178,.083,0),B=A+l*vec3(-u*w*.5,cos(a),sin(a)),D=B+l*.82*vec3(-u*w*.4,cos(b),sin(b)),x=vec3(1,0,0);far=.0145;from=.009;
+    if(j==4){A=vec3(.02,.016,.006);B=A+.046*normalize(vec3(.35+.75*t,1.,.35+.4*c));D=B+.034*normalize(vec3(.05+.55*t,1.,.3+.7*c));x=vec3(0,0,1);far=.022;}
+    bones(A,B,D,x,s,.008,C,T,X);
+    C=wr[i]+thumb[i]*C.x+fin[i]*C.y+palm[i]*C.z;T=thumb[i]*T.x+fin[i]*T.y+palm[i]*T.z;X=thumb[i]*X.x+fin[i]*X.y+palm[i]*X.z;}
+  else if(k==6){C=skull;T=hu;X=hf;far=.19;from=.04;}
+  else if(k==7){vec3 a=neck-cu*.04,b=skull-hu*.07-hf*.02;C=mix(a,b,s);T=normalize(b-a);X=normalize(hf-T*dot(hf,T));far=.075;}
+  else if(k==8){C=skull+hu*.1+hf*.005;T=hu;X=hf;far=.24;from=.04;}
+  else if(k==9){vec3 a=hip+pu*.035,b=a+pu*.1,c=ribs-cu*.02,d=ribs+cu*.1;float r=1.-s;
+    C=r*r*r*a+3.*r*r*s*b+3.*r*s*s*c+s*s*s*d;T=normalize(r*r*(b-a)+2.*r*s*(c-b)+s*s*(d-c));X=normalize(mix(pr,cr,s));X=normalize(X-T*dot(X,T));far=.21;from=.1;}
+  else if(k==10){T=normalize(el[i]-sh[i]);C=sh[i]+T*(.15*s);X=normalize(bow[i]-T*dot(bow[i],T));far=.1;from=.058;}
+  else if(k==11){C=hip+pu*mix(-.03,.06,s);T=pu;X=pr;far=.2;from=.12;}
+  else{vec3 a=top[i],b=mix(a,knee[i],.5);C=mix(a,b,s);T=normalize(b-a);X=normalize(cap[i]-T*dot(cap[i],T));far=.13;from=.085;}}
+void main(){
+  int k=part.x;
+  if(part.z==9){P=skull+hr*q.x+hu*q.y+hf*q.z;N=hr*m.x+hu*m.y+hf*m.z;} // the head keeps its shape, so it is worked out once
+  else if(k<13){
+    vec3 C,T,X;float far,t;bone(q.y,C,T,X,far,t);
+    vec3 d=cos(q.x)*X+sin(q.x)*cross(T,X);
+    float hem=k==10||k==12?max(q.z,0.):k==9?max(-q.z,0.):0.;
+    float z=q.z;
+    if(k==8){float x=.1*dot(d,hr);z+=(.1*cos(x*26.)-1.2*x-.07)*(1.-abs(z)/1.571)*smoothstep(0.,.3,dot(d,hf));} // a row along the edge of the fringe
+    if(hem==0.&&z!=0.)d=d*cos(z)+T*sin(z);
+    if(k==9)C+=pu*.012*cos(dot(d,pr)*1.4)*(1.-q.y)*(1.-q.y);
+    for(int n=0;n<(k==6||k==8?24:7);n++){float f=shape(C+d*t);t=clamp(t-f,0.,far);if(abs(f)<.0002)break;}
+    P=C+d*t;N=vec3(0);
+    for(int n=0;n<4;n++){vec3 e=(n==0?vec3(1,-1,-1):n==1?vec3(-1,-1,1):n==2?vec3(-1,1,-1):vec3(1))*.0012;N+=e*shape(P+e);}
+    N=normalize(N);
+    if(hem>0.){if(k!=9&&t>(k==10?.072:.11))P=C+d*t*.6;vec3 o=T*sign(q.z);N=normalize(mix(N,o,min(1.,hem*2.)));P+=-d*t*.35*max(0.,hem-.4)+o*.004*min(1.,hem*2.5);} // the edge of a sleeve, a leg or the shirt
+  }else if(k==13){vec2 z=q.xy*(.35+.65*abs(q.xy))*2.1;P=vec3(mat.x+z.x,-.024,mat.y+z.y);N=vec3(0,1,0);}
+  else if(k==14){
+    vec2 v=clamp(q.xy,-1.,1.),e=max(abs(v)-.8,0.)*5.,o=e;float m=max(abs(q.x),abs(q.y));
+    if(min(e.x,e.y)>0.)e*=max(e.x,e.y)/length(e);
+    vec2 z=sign(v)*(min(abs(v)/.8,1.)*(mat.zw-.05)+e*.05);
+    P=vec3(mat.x+z.x,m>1.3?-.024:0.,mat.y+z.y);N=m>1.1?normalize(vec3(sign(v)*o*step(.99,max(o.x,o.y)),0).xzy):vec3(0,1,0);
+  }else if(k==15){
+    vec3 n=part.z==0?vec3(1,0,0):part.z==1?vec3(-1,0,0):part.z==2?vec3(0,0,1):part.z==3?vec3(0,0,-1):vec3(0,1,0),x=n.yzx,y=n.zxy;
+    N=n;P=wallC[part.y]+(n+x*q.x+y*q.y)*wallS[part.y];
+  }else{ // the arrow: three round strokes
+    vec3 A=arrow[0].xyz,B=arrow[1].xyz,w=normalize(B-A),v=normalize(cross(w,ray));float r=arrow[0].w;
+    if(part.z>0){A=B;B+=-w*r*4.2+v*r*3.6*(part.z==1?1.:-1.);}
+    vec3 T=normalize(B-A),X=normalize(cross(T,ray));N=(cos(q.x)*X+sin(q.x)*cross(T,X))*cos(q.z)+T*sin(q.z);P=mix(A,B,q.y)+N*r;}
+  vec3 v=P-eye;float w=dot(v,ray);
+  gl_Position=vec4(dot(v,sr)*zoom/wide,dot(v,su)*zoom,w*2.-15.,w);
+  // Soft shadows and the dark of corners, from a rough body of a few capsules.
+  light=vec2(1);
+  if(k<16&&dot(N,v)<.25*w&&abs(gl_Position.x)<1.2*w&&abs(gl_Position.y)<1.2*w){ // only where it can be seen
+    float s=k<13?.05:.015,f=1.;
+    if(dot(N,sun)>-.4)for(int i=0;i<11;i++){float h=rough(P+N*.012+sun*s);light.x=min(light.x,.5+.5*h/(.14*s));if(light.x<0.)break;s+=clamp(h,.025,.3);if(s>1.4)break;}
+    light.x=max(light.x,0.);light.x*=light.x*(3.-2.*light.x);
+    float o=0.;for(int i=0;i<3;i++){float h=.012+.05*float(i);vec3 a=P+N*h;o+=max(0.,h-min(k<15?room(a).x:9.,rough(a)))*f;f*=.7;}
+    light.y=clamp(1.-3.*o,0.,1.);}}`;
+const PAINT = `${NAMES}
+in vec3 P,N;in vec2 light;out vec4 O;
+vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+void main(){
+  int k=part.x;vec3 rd=normalize(P-eye),n=normalize(N),bg=lin(back),c;
+  float lit=dot(n,sun),shade=light.x,open=light.y;
+  if(k<13){
+    bool bare=k<8;
+    vec3 a=lin(bare?skin:k==8?hair:k<11?shirt:shorts);
+    float wrap=bare?.42:.28,shine=bare?.1:k==8?.22:0.,g=0.;
+    if(k==6||k==7){ // eyes, brows, smile and cheeks
+      vec3 q=in3(P-skull,hr,hu,hf)/1.13;
+      if(q.z>0.){
+        float x=abs(q.x),e=max(abs(length(vec2(x-.034,q.y-.018))-.0155)-.0021,q.y-.0165);
+        e=min(e,length(vec2(max(abs(x-.035)-.0125,0.),q.y-.043+7.*(x-.032)*(x-.032)))-.0027);
+        e=min(e,max(abs(length(vec2(q.x,q.y+.03))-.03)-.0019,q.y+.0545));
+        a=mix(a,a*vec3(1.05,.72,.66),.55*smoothstep(.022,0.,length(vec2(x-.05,q.y+.02))));
+        float w=clamp(length(fwidth(q.xy))*.7,.0002,.002);
+        a=mix(a,lin(hair)*1.2,smoothstep(w,-w,e-.0002));}
+      float e=hairline(q),w=clamp(fwidth(e),.0002,.003);a=mix(a,lin(hair),smoothstep(w,-w,e));} // the hair's edge, finer than its net
+    if(k!=8)for(int i=0;i<4;i++)if(feelA[i].w>0.)g=max(g,smoothstep(1.25,.25,capsule(P,feelA[i].xyz,feelB[i].xyz,0.)/feelA[i].w));
+    if(!bare)g=smoothstep(.2,.8,g); // a clear edge on the clothes
+    float key=clamp((lit+wrap)/(1.+wrap),0.,1.)*mix(.2,1.,shade),sky=.5+.5*n.y,rim=pow(1.-max(dot(n,-rd),0.),3.);
+    a=mix(a,lin(hot),g*glow*.92);
+    c=a*(vec3(.95,.9,.85)*key+vec3(.7,.72,.84)*mix(.38,.6,sky)*mix(.35,1.,open)+warm*max(dot(n,normalize(sr*.9+su*.1+ray*.2)),0.)*open)+lin(hot)*g*glow*.14;
+    if(bare)c+=a*vec3(.12,.035,.018)*(1.-key)*open;
+    c+=rim*.16*mix(a,vec3(.75,.82,1),.55)*open*(.4+.6*sky)+shine*pow(max(dot(n,normalize(sun-rd)),0.),28.)*shade*.7;
+  }else if(k==13)c=bg*mix(vec3(.55,.6,.86),vec3(1),mix(.8,1.,shade)*mix(.62,1.,open));
+  else if(k==14)c=lin(matC)*mix(vec3(.3,.34,.62),vec3(1),mix(.52,1.,shade)*mix(.55,1.,open))*(n.y>.6?1.:.78);
+  else if(k==15)c=lin(wall)*mix(vec3(.45,.5,.8),vec3(1),mix(.6,1.,shade)*mix(.7,1.,open))*mix(.8,1.,clamp(lit,0.,1.));
+  else c=lin(hot);
+  O=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1);}`;
+
+// The nets. round: points round the bone. along: rows from one end to the other. ends: rows over each rounded end, or a hem.
+const span = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+// along can also be a list of places: more of them round a knee or an elbow.
+const tube = (round, along, start = 0, end = start) => {
+  const cap = (n, d) =>
+    (n === "hem" ? [0.02, 0.4, 1] : span(n, (x) => (x * Math.PI) / 2).slice(1)).map((t) => [d > 0 ? 1 : 0, t * d]);
+  return [
+    span(round, (x) => x * 2 * Math.PI),
+    [...cap(start, -1).reverse(), ...(along.map ? along : span(along, (x) => x)).map((x) => [x, 0]), ...cap(end, 1)],
+  ];
+};
+const sheet = (n, lines = span(n, (x) => x * 2 - 1)) => [lines, lines.map((y) => [y, 0])];
+const edge = [0.8, 0.84, 0.88, 0.92, 0.96, 1, 1.2, 1.5]; // the mat's round corners and its side
+const joint = (x) => [
+  ...span(16, (t) => t * (x - 0.07)),
+  ...span(22, (t) => x - 0.065 + t * 0.13),
+  ...span(18, (t) => x + 0.07 + t * (0.93 - x)),
+];
+const PIECES = [
+  // [net, piece, how many of it, fingers, toes or faces on each]
+  [tube(32, joint(0.505)), 0, 2],
+  [tube(24, 12, 6), 1, 2],
+  [tube(10, 4, 4), 2, 2, 5],
+  [tube(26, joint(0.533)), 3, 2],
+  [tube(26, 12, 5), 4, 2],
+  [tube(12, 12, 4), 5, 2, 5],
+  [tube(96, 0, 34), 6],
+  [tube(32, 12, 0), 7],
+  [tube(112, 0, 40), 8],
+  [tube(76, 42, "hem", 16), 9],
+  [tube(36, 18, 8, "hem"), 10, 2],
+  [tube(56, 12, 14), 11],
+  [tube(40, 16, 0, "hem"), 12, 2],
+  [sheet(0, [...edge.map((x) => -x).reverse(), ...span(48, (x) => x * 1.6 - 0.8).slice(1, -1), ...edge]), 14],
+  [sheet(64), 13],
+  [sheet(20), 15, 2, 5],
+];
+const STROKE = [tube(20, 1, 6), 16, 1, 3];
+
+// One drawing surface for the whole app. It lies over the slide on screen; the others hold a copy of what it drew for them.
+const stage = document.createElement("canvas");
+stage.className = "live";
+let gl, // unset: not started. null: this device can't draw it. false: the phone took the chip away for a moment
+  spots,
+  shown = false, // the page itself comes first
+  finest = 3; // dots per point; a device that can't keep up gets fewer
+requestAnimationFrame(() => setTimeout(() => (shown = true)));
+const slower = (ms) => {
+  if (finest > 1.5) finest -= finest > 2 ? 1 : 0.5;
+  else if (ms > 150) paintFigure.slow = true;
+};
+const start = () => {
+  gl = stage.getContext("webgl2", { antialias: true, alpha: false });
+  if (!gl) return;
+  const pr = gl.createProgram();
+  [
+    [gl.VERTEX_SHADER, NET],
+    [gl.FRAGMENT_SHADER, PAINT],
+  ].forEach(([type, text]) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, text);
+    gl.compileShader(s);
+    gl.attachShader(pr, s);
+  });
+  gl.transformFeedbackVaryings(pr, ["P", "N"], gl.INTERLEAVED_ATTRIBS); // lets it hand back the places it worked out
+  gl.linkProgram(pr);
+  spots = { program: pr, nets: new Map(), later: gl.getExtension("KHR_parallel_shader_compile") };
+};
+stage.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault(); // asks for it back
+  gl = false;
+});
+stage.addEventListener("webglcontextrestored", () => (gl = undefined));
+// True once it can draw. Preparing takes a moment, so the page shows first.
+const canDraw = () => {
+  if (!shown) return false;
+  if (gl === undefined) start();
+  if (!gl) return false;
+  if (spots.ready) return true;
+  if (spots.later && !gl.getProgramParameter(spots.program, spots.later.COMPLETION_STATUS_KHR)) return false;
+  if (!gl.getProgramParameter(spots.program, gl.LINK_STATUS)) {
+    console.warn(
+      gl.getProgramInfoLog(spots.program),
+      ...gl.getAttachedShaders(spots.program).map((s) => gl.getShaderInfoLog(s)),
+    );
+    gl = null;
+    return false;
+  }
+  gl.useProgram(spots.program);
+  gl.enable(gl.DEPTH_TEST);
+  const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+  for (const k in LOOK) set({ mat: "matC" }[k] || k, rgb(LOOK[k]));
+  gl.clearColor(...rgb(LOOK.back), 1);
+  set("warm", [0.13, 0.11, 0.1]);
+  // The head and the hair, worked out once, standing at zero.
+  Object.entries({ hr: [1, 0, 0], hu: [0, 1, 0], hf: [0, 0, 1], skull: [0, 0, 0] }).forEach((x) => set(...x));
+  for (const p of PIECES) if (p[1] === 6 || p[1] === 8) bake(p);
+  return (spots.ready = true);
+};
+const spot = (name) => (spots[name] ??= gl.getUniformLocation(spots.program, name));
+// Hand the shader numbers: v in groups of n.
+const set = (name, v, n = 3) => gl[`uniform${n}fv`](spot(name), v.flat());
+// The first time a net is used, it goes to the chip.
+const netOf = (net) => {
+  let n = spots.nets.get(net);
+  if (!n) {
+    const [rows, cols] = net,
+      w = cols.length,
+      at = gl.createVertexArray(),
+      put = (kind, data) => {
+        const b = gl.createBuffer();
+        gl.bindBuffer(kind, b);
+        gl.bufferData(kind, data, gl.STATIC_DRAW);
+        return b;
+      };
+    gl.bindVertexArray(at);
+    put(gl.ARRAY_BUFFER, new Float32Array(rows.flatMap((a) => cols.flatMap((b) => [a, ...b]))));
+    // Triangles in narrow bands, so the chip still has the points of the row before at hand and works each out only once.
+    const corners = [];
+    for (let from = 0; from < w - 1; from += 8)
+      for (let i = 0; i < rows.length - 1; i++)
+        for (let j = from; j < Math.min(from + 8, w - 1); j++) {
+          const k = i * w + j;
+          corners.push(k, k + 1, k + w, k + 1, k + w + 1, k + w);
+        }
+    put(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(corners));
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    spots.nets.set(net, (n = { at, count: corners.length, points: rows.length * w }));
+  }
+  gl.bindVertexArray(n.at);
+  return n;
+};
+// Work out a piece that never changes shape, and keep its places and directions in place of the net.
+const bake = ([net, piece]) => {
+  const n = netOf(net),
+    b = gl.createBuffer();
+  gl.uniform3i(spot("part"), piece, 0, 0);
+  gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, b);
+  gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, n.points * 24, gl.STATIC_DRAW);
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, b);
+  gl.enable(gl.RASTERIZER_DISCARD);
+  gl.beginTransformFeedback(gl.POINTS);
+  gl.drawArrays(gl.POINTS, 0, n.points);
+  gl.endTransformFeedback();
+  gl.disable(gl.RASTERIZER_DISCARD);
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+  gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  for (const i of [0, 1]) {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12);
+  }
+  n.baked = true;
+};
+// Draw a piece, all its copies.
+const lay = ([net, piece, sides = 1, each = 1]) => {
+  const n = netOf(net);
+  for (let i = 0; i < sides; i++)
+    for (let j = 0; j < each; j++) {
+      gl.uniform3i(spot("part"), piece, i, n.baked ? 9 : j);
+      gl.drawElements(gl.TRIANGLES, n.count, gl.UNSIGNED_SHORT, 0);
     }
+};
+
+// Where the camera stands: far enough for the whole movement, on both sides, to fit the picture.
+const AWAY = 9;
+const viewOf = (P, wide) => {
+  if (P.shot?.wide === wide) return P.shot;
+  const [around, above] = P.view.map((x) => x * DEG),
+    back = [Math.sin(around) * Math.cos(above), Math.sin(above), Math.cos(around) * Math.cos(above)],
+    r = unit(cross([0, 1, 0], back)),
+    u = cross(back, r),
+    lo = [9, 9],
+    hi = [-9, -9],
+    fit = (p, pad) =>
+      [r, u].forEach((a, i) => {
+        lo[i] = Math.min(lo[i], dot(p, a) - pad);
+        hi[i] = Math.max(hi[i], dot(p, a) + pad);
+      }),
+    floor = [];
+  for (const Q of P.feel.match(/right|left/) ? [P, otherOf(P)] : [P])
+    for (const x of [0, 0.35, 0.5, 0.65, 1]) {
+      const b = solve(poseAt(Q, x));
+      fit(b.skull, 0.17);
+      fit(P.close ? add(b.waist, b.chest.u, -0.02) : b.hip, P.close ? 0.1 : 0.14);
+      for (const a of b.arms) (fit(a.sh, 0.07), fit(a.el, 0.06), P.close === 2 || fit(add(a.wr, a.f, 0.1), 0.07));
+      for (const l of b.legs) {
+        if (!P.close) (fit(l.knee, 0.07), fit(l.ankle, 0.08), fit(add(l.ankle, l.toe, 0.12), 0.05));
+        floor.push(l.ankle, l.knee);
+      }
+      if (Q.push) (fit(Q.push.slice(0, 3), 0.05), fit(add(Q.push.slice(0, 3), unit(Q.push.slice(3)), 0.28), 0.07));
+      floor.push(b.hip, b.skull, ...b.arms.map((a) => a.wr));
+    }
+  const at = add(mul(r, (lo[0] + hi[0]) / 2), u, (lo[1] + hi[1]) / 2),
+    size = Math.max((hi[1] - lo[1]) / 2, (hi[0] - lo[0]) / 2 / wide) * 1.07;
+  // The mat lies under everything near the floor: long for a stretch down there, small for a standing one.
+  const lie = floor.filter((p) => p[1] < 0.75),
+    mid = (i) => (Math.min(...lie.map((p) => p[i])) + Math.max(...lie.map((p) => p[i]))) / 2,
+    long = P.stand ? 0.48 : 0.95,
+    turned = Math.abs(Math.sin(around)) > 0.7,
+    half = (i, least) => Math.max(least, Math.max(...lie.map((p) => Math.abs(p[i] - mid(i)))) + 0.14);
+  return (P.shot = {
+    wide,
+    at,
+    size,
+    back,
+    r,
+    u,
+    mat: [mid(0), mid(2), half(0, turned ? 0.36 : long), half(2, turned ? long : 0.36)],
+  });
+};
+
+// Draw pose P for a canvas. x: how far into the stretch, from 0 to 1. arrow: how much of the arrow shows.
+// live: show it straight away on the surface that lies over the canvas. Otherwise the canvas gets a copy.
+// It answers false while it isn't ready, so the caller can try again.
+const paintFigure = (canvas, P, x, arrow = 0, live = false) => {
+  if (!canDraw()) return false;
+  const W = Math.round(canvas.clientWidth * Math.min(finest, Math.max(2, devicePixelRatio || 1))),
+    H = Math.round((W / canvas.clientWidth) * canvas.clientHeight),
+    to = live ? stage : canvas,
+    key = [x.toFixed(4), arrow.toFixed(2), W, H].join();
+  if (!W || !H) return false;
+  if (live && stage.parentNode !== canvas.parentNode) canvas.after(stage);
+  if (to.key === key && to.pose === P) return true; // holding still costs nothing
+  const S = viewOf(P, W / H),
+    b = solve(poseAt(P, x));
+  if (stage.width !== W || stage.height !== H) [stage.width, stage.height] = [W, H];
+  gl.viewport(0, 0, W, H);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const all = (list, names) => {
+    for (const k in names)
+      set(
+        names[k],
+        list.flatMap((z) => z[k]),
+        list[0][k].length,
+      );
   };
-  if (P.scene?.[0] === "above") {
-    b = 0;
-    const [, x, y, w, h] = P.scene;
-    add([x, y], 16);
-    add([x + w, y + h], 24);
+  set("eye", add(S.at, S.back, AWAY));
+  set("ray", mul(S.back, -1));
+  set("su", S.u);
+  set("sr", S.r);
+  set("sun", unit(add(add(mul(S.r, -0.45), [0, 1, 0], 0.75), S.back, 0.75)));
+  set("zoom", [AWAY / S.size], 1);
+  set("wide", [W / H], 1);
+  set("glow", [0.12 + 0.88 * ease(x)], 1);
+  for (const k of ["hip", "waist", "ribs", "neck", "skull"]) set(k, b[k]);
+  for (const k of ["pelvis", "chest", "head"]) for (const a of ["u", "f", "r"]) set(k[0] + a, b[k][a]);
+  all(b.legs, { hip: "top", knee: "knee", ankle: "ankle", kneecap: "cap", toe: "toe", top: "up", out: "side" });
+  all(b.arms, { sh: "sh", el: "el", wr: "wr", bow: "bow", f: "fin", palm: "palm", thumb: "thumb", bends: "bends" });
+  set(
+    "grip",
+    b.arms.flatMap((a) => [a.thumbBend, a.grip[1], a.grip[2]]),
+  );
+  set(
+    "tuck",
+    b.legs.map((l) => l.tuck),
+    1,
+  );
+  set("mat", S.mat, 4);
+  const walls = P.walls || [],
+    feel = [...feelOf(P, b), 0, 0, 0, 0].slice(0, 4).map((f) => f || [[0, 0, 0], [0, 0, 0], 0]);
+  if (walls[0]) {
+    set(
+      "wallC",
+      walls.flatMap((w) => w.slice(0, 3)),
+    );
+    set(
+      "wallS",
+      walls.flatMap((w) => w.slice(3)),
+    );
   }
-  if (P.scene?.[0] === "wallLeft") add([P.scene[1], 400], 34);
-  for (const u of [0, 0.25, 0.5, 0.75, 1]) {
-    const q = jointsAt(P, u);
-    add(q.sh, 44);
-    add(q.hip, 38);
-    const h = [q.sh[0] + (q.head[0] - q.sh[0]) * 0.9, q.sh[1] + (q.head[1] - q.sh[1]) * 0.9];
-    add(h, 52);
-    for (const s of [q.near, q.far])
-      for (const k of ["knee", "ankle", "heel", "toe", "elbow", "hand", "tip"]) add(s[k], 24);
-    if (q.push) {
-      const [j, dx, dy, a] = q.push,
-        o = q.at([j, dx, dy]);
-      add(o, 18);
-      add([o[0] + 72 * Math.cos((a * Math.PI) / 180), o[1] + 72 * Math.sin((a * Math.PI) / 180)], 24);
-    }
+  set(
+    "feelA",
+    feel.flatMap((f) => [...f[0], f[2]]),
+    4,
+  );
+  set(
+    "feelB",
+    feel.flatMap((f) => [...f[1], 0]),
+    4,
+  );
+  for (const p of PIECES)
+    if (p[1] !== 15) lay(p);
+    else if (walls[0]) lay([p[0], 15, walls.length, 5]);
+  if (P.push && arrow > 0) {
+    const from = P.push.slice(0, 3),
+      way = unit(P.push.slice(3)),
+      flat = add(way, S.back, -dot(way, S.back)); // it lies flat in the picture
+    set("arrow", [...from, 0.028 * S.size * Math.min(1, W / H) * arrow, ...add(from, flat, 0.28 * arrow), 0], 4);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    lay(STROKE);
   }
-  if (P.view === "front" && P.scene?.[0] !== "above") {
-    const w = Math.max(450 - l, r - 450);
-    l = 450 - w;
-    r = 450 + w;
-  } // the same room on both sides, for the other side's turn
-  P.mid = (l + r) / 2;
-  return (P.view4 = (P.crop || [l, t, r - l, b - t]).map((v) => +v.toFixed(1)).join(" "));
+  if (!live) {
+    if (canvas.width !== W || canvas.height !== H) [canvas.width, canvas.height] = [W, H];
+    canvas.getContext("2d").drawImage(stage, 0, 0);
+    stage.key = "";
+  } else stage.count = (stage.count || 0) + 1;
+  to.key = key;
+  to.pose = P;
+  return true;
 };
-const poseAt = (P, t) => {
-  viewOf(P);
-  return { ...jointsAt(P, t), mid: P.scene?.[0] === "door" ? 450 : P.mid };
-};
-// The other side: same person, same way round, using the other leg or arm. Seen from the side, the two sides trade places;
-// seen from the front or from above, the person is mirrored about their own middle.
-const trade = (v) =>
-  typeof v === "string"
-    ? v.replace(/^(near|far)(?=\.|$)/, (s) => (s === "near" ? "far" : "near"))
-    : Array.isArray(v)
-      ? v.map(trade)
-      : v && typeof v === "object"
-        ? Object.fromEntries(Object.entries(v).map(([k, x]) => [trade(k), trade(x)]))
-        : v;
-const otherOf = (P) => {
-  if (P.view === "front")
-    return [
-      P,
-      P.scene?.[0] === "above" ? `translate(0 ${2 * P.from.hip[1]}) scale(1 -1)` : "translate(900 0) scale(-1 1)",
-    ];
-  if (!P.other) {
-    viewOf(P);
-    const { full, view4, mid, alt, otherSide, tweak, ...rest } = P;
-    P.other = { armOrder: ["far", "near"], ...trade(rest), view4, mid, ...P.otherSide };
-    for (const k in P.tweak) for (const s in P.tweak[k]) Object.assign(P.other[k][s], P.tweak[k][s]);
-  }
-  return [P.other, ""];
-};
-// One loop, in seconds: ease in, hold still, ease out, rest. Speed and acceleration both start and end at zero.
-const LOOP = [2.4, 2, 2.2, 0.6];
+
+// One loop, in seconds: into the stretch, hold still, out of it, rest.
+const LOOP = [2.6, 2, 2.4, 0.5];
 const loopAt = (sec) => {
-  const [i, h, o, r] = LOOP,
-    e = (x) => x * x * x * (x * (6 * x - 15) + 10);
+  const [i, h, o, r] = LOOP;
   let s = sec % (i + h + o + r);
-  if (s < i) return { t: e(s / i), arrow: Math.min(1, s * 2) };
+  if (s < i) return { t: s / i, arrow: Math.min(1, s * 2) };
   s -= i;
   if (s < h) return { t: 1, arrow: Math.max(0, 1 - s * 2) };
   s -= h;
-  return { t: s < o ? 1 - e(s / o) : 0, arrow: 0 };
+  return { t: Math.max(0, 1 - s / o), arrow: 0 };
 };

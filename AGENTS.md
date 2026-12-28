@@ -5,16 +5,19 @@ A static web app: no server, no build step, no dependencies. Keep it that way, a
 | To change                                               | Edit                                                                                         |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Stretches: which, order, wording, times, poses          | `stretches.js` (format at the top)                                                           |
-| Drawing colors, body and clothes                        | `C` and `EDGE` at the top of `figure.js`                                                     |
+| Drawing colors, body and clothes                        | `LOOK` at the top of `figure.js`, and the shapes in `NET` below                              |
 | Page colors, type, layout                               | `style.css` (colors at the top)                                                              |
 | End-of-hold chimes                                      | `CHIMES` in `chimes.js`                                                                      |
 | Timer, gaps between stretches, swipes, keys, chime menu | `app.js`                                                                                     |
 | Name and icon                                           | the first lines of `index.html`, `manifest.webmanifest`, `README.md`, `icon.png` (512 x 512) |
 
-- To add a stretch, copy the entry closest to it in `stretches.js` and change it. The figure is drawn from the pose, so every stretch keeps the same style.
+- To add a stretch, copy the entry closest to it in `stretches.js` and change it. The 3D figure is drawn from the pose, so every stretch keeps the same style.
 - The floor stretches come first (Legs, Hips, Back), then the standing ones (Standing, Arms, Neck), so people get up only once. Put a new stretch on its side of that line, next to one in the same position. Its `place` and `legs` set how long people get to move into it.
 - Don't count repetitions for people. A stretch is one hold, or slow movement at their own pace, for one plain time.
-- After changing a pose, look at the start, the middle, the full stretch and the other side. Limbs should not jump, and hands should stay within arm's reach.
+- After changing a pose, look at the start, the middle, the full stretch and the other side. Limbs should not jump or pass through each other, and hands should stay within arm's reach.
+- A hand or forearm that would sink into the body is moved out to its surface, and the fingers bend until they touch (`keepOn` in `figure.js`). Place hands close to where they belong; it does the last bit.
+- The scripts share one scope, so two files can't use the same top-level name.
+- The figure is drawn by the graphics chip (`NET` and `PAINT` in `figure.js`): a net of points round every bone, fitted to the body's soft shapes for each picture. More points or shapes cost time on a phone. Three quick taps on the section's name, or the d key, show the real size and speed.
 - To check a change, run `python3 -m http.server` here and open http://localhost:8000 at phone size and computer size. Each stretch must fit its screen without scrolling. `#cat-cow` at the end of the address opens that stretch.
 - **With every release, raise each `v=` in `index.html` by one.** Browsers keep files for a while, and a new page with an old script breaks.
 - If you add a file the page needs, list it in `sw.js` too, or it won't work offline.
