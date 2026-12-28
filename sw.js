@@ -6,6 +6,7 @@ const FILES = [
   "stretches.js",
   "figure.js",
   "chimes.js",
+  "mix.js",
   "app.js",
   "manifest.webmanifest",
   "icon.png",

@@ -14,18 +14,22 @@
     <link rel="icon" href="icon.png" />
     <link rel="apple-touch-icon" href="icon.png" />
     <!-- Raise every v= on this page by one with each release, so a phone never runs new and old files together. -->
-    <link rel="stylesheet" href="style.css?v=13" />
+    <link rel="stylesheet" href="style.css?v=14" />
   </head>
   <body>
     <div id="edge"></div>
     <div id="app">
       <output id="speed" hidden></output>
       <header id="top">
+        <!-- On a computer the name stays and leads home; phones have the house. -->
+        <button id="name" aria-label="OpenStretch, home" title="Home">OpenStretch</button>
         <b id="part"></b>
         <nav id="parts" aria-label="Sections"></nav>
         <div id="tools">
-          <button id="first" aria-label="Back to top" title="Back to top">
-            <svg viewBox="0 0 24 24"><path d="M5 4h14M12 20.500V9M6.500 14.500L12 9l5.500 5.500" /></svg></button
+          <button id="first" aria-label="Home" title="Home">
+            <svg viewBox="0 0 24 24">
+              <path d="M3.500 11.500 12 4l8.500 7.500M6 9.500V20h4.500v-5.500h3V20H18V9.500" />
+            </svg></button
           ><button id="never" aria-label="Never show this stretch again" title="Never show this again">
             <svg viewBox="0 0 24 24">
               <path
@@ -47,25 +51,52 @@
               <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z" />
               <path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
               <path class="off" d="M16 9.5l5 5M21 9.5l-5 5" />
-            </svg></button
-          ><button id="get" aria-label="Get the app" title="Get the app" hidden>
-            <svg viewBox="0 0 24 24"><path d="M12 3.500v12M7 11l5 5 5-5M3.500 15.500v5h17v-5" /></svg>
+            </svg>
           </button>
-          <a id="code" href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 8v8M18 9c0 4-3 5-6 5s-6 .500-6 2" />
-              <circle cx="6" cy="5.500" r="2.500" />
-              <circle cx="6" cy="18.500" r="2.500" />
-              <circle cx="18" cy="6.500" r="2.500" /></svg
-            >GitHub</a
-          >
         </div>
         <div id="chimes" class="pop" role="group" aria-label="Chime at the end of a hold" hidden></div>
       </header>
-      <main id="deck" tabindex="0" aria-label="Stretches"></main>
+      <main id="deck" tabindex="0" aria-label="Stretches">
+        <section class="slide" aria-label="Start">
+          <form id="picks">
+            <div id="groups"></div>
+            <!-- On phones, in the browser only. A tap opens the steps in full. -->
+            <button type="button" id="get" hidden>
+              <b>Get the app</b
+              ><span id="brief"
+                >: tap
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 15V3M8 7l4-4 4 4M8 10.500H5.500V21h13V10.500H16" />
+                </svg>
+                Share, then
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4ZM12 8.500v7M8.500 12h7"
+                  />
+                </svg>
+                Add to Home Screen</span
+              >
+            </button>
+            <!-- And on a computer, the code. -->
+            <a id="code" href="https://github.com/cedric-scheerlinck/openstretch" target="_blank" rel="noopener"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 8v8M18 9c0 4-3 5-6 5s-6 .500-6 2" />
+                <circle cx="6" cy="5.500" r="2.500" />
+                <circle cx="6" cy="18.500" r="2.500" />
+                <circle cx="18" cy="6.500" r="2.500" />
+              </svg>
+              Open source on GitHub</a
+            >
+          </form>
+        </section>
+      </main>
       <footer id="foot">
         <div id="bar">
           <div id="num" aria-hidden="true"></div>
+          <svg id="go" viewBox="0 0 24 24" aria-hidden="true">
+            <path class="up" d="M12 20V5M5 11.500 12 4.500l7 7" />
+            <path class="on" d="M7 4.500v15l12-7.500Z" />
+          </svg>
           <div><b id="say" aria-live="polite"></b><span id="sub"></span></div>
           <button id="reset" aria-label="Reset the timer" title="Reset the timer">
             <svg viewBox="0 0 24 24"><path d="M4.500 4v5h5M4.900 9A8 8 0 1 1 4 13" /></svg>
@@ -73,6 +104,11 @@
           <button id="play"></button><i id="left"></i>
         </div>
       </footer>
+      <button id="hear" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9.500v5h3.500L12 19V5L7.500 9.500ZM16 9.500l5 5M21 9.500l-5 5" />
+        </svg>
+      </button>
       <div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
     </div>
     <dialog id="menu" aria-label="Choose stretches">
@@ -116,9 +152,10 @@
         >
       </div>
     </dialog>
-    <script src="stretches.js?v=13"></script>
-    <script src="figure.js?v=13"></script>
-    <script src="chimes.js?v=13"></script>
-    <script src="app.js?v=13"></script>
+    <script src="stretches.js?v=14"></script>
+    <script src="figure.js?v=14"></script>
+    <script src="chimes.js?v=14"></script>
+    <script src="mix.js?v=14"></script>
+    <script src="app.js?v=14"></script>
   </body>
 </html>

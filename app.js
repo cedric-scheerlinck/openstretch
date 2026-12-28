@@ -26,11 +26,17 @@ const planOf = (s) => {
   return plan;
 };
 const ALL = STRETCHES.map((s) => ({ ...s, plan: planOf(s) }));
+const TIMES = [5, 10, 15, 20, 30, 0], // minutes; 0 is all of it
+  PLACES = Object.keys(CORE);
 const $ = (i) => document.getElementById(i),
   deck = $("deck"),
   calm = matchMedia("(prefers-reduced-motion:reduce)");
-// S holds the stretches being shown: all of them, less the ones this person has hidden. Hidden ones are kept by id in this browser.
+// S holds what can be scrolled through: the start card, then today's stretches, less the ones this person has hidden.
+// Hidden ones, the picks on the start card and the day each stretch was last finished are kept in this browser.
 let S = [],
+  today = [],
+  picks = { minutes: 10, place: "Both", focus: [] }, // no minutes: all of it. No focus: every area
+  done = {},
   parts = [],
   pics = [], // the canvas of each slide
   hidden = new Set();
@@ -38,23 +44,69 @@ try {
   hidden = new Set(JSON.parse(localStorage.hidden || "[]").filter((id) => ALL.some((s) => s.id === id)));
   if (hidden.size >= ALL.length) hidden.clear();
 } catch {}
+try {
+  const { minutes, place, focus } = JSON.parse(localStorage.picks);
+  if (TIMES.includes(minutes) && PLACES.includes(place))
+    picks = { minutes, place, focus: AREAS.filter((a) => focus.includes(a)) };
+} catch {}
+try {
+  done = JSON.parse(localStorage.done) || {};
+} catch {}
+const dayNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+const card = deck.firstElementChild, // the start card
+  START = { id: "start" };
+// Work out today's stretches from the picks. What holds no stretches, like the neck on the floor or an area that is all hidden, can't be picked.
+const deal = () => {
+  const inPlace = (p) =>
+      ALL.filter((s) => !hidden.has(s.id) && (p === "Both" || (p === "Standing") === !!s.pose.stand)),
+    places = PLACES.filter((p) => inPlace(p).length);
+  if (!places.includes(picks.place)) picks.place = "Both";
+  const shown = inPlace(picks.place),
+    open = AREAS.filter((a) => shown.some((s) => AREA[s.id].includes(a)));
+  picks.focus = picks.focus.filter((a) => open.includes(a));
+  const inFocus = (id) => !picks.focus.length || AREA[id].some((a) => picks.focus.includes(a));
+  today = mixOf(
+    shown.filter((s) => inFocus(s.id)),
+    CORE[picks.place].filter(inFocus),
+    picks.minutes,
+    done,
+  );
+  for (const x of $("picks").elements) {
+    if (x.name === "time") x.checked = +x.value === picks.minutes;
+    if (x.name === "place") {
+      x.checked = x.value === picks.place;
+      x.disabled = !places.includes(x.value);
+    }
+    if (x.name === "focus") {
+      x.checked = x.value ? picks.focus.includes(x.value) : !picks.focus.length;
+      x.disabled = !!x.value && !open.includes(x.value);
+    }
+  }
+};
 // Put the shown stretches on the page, opening at the given one, or at the one that has taken its place.
 const build = (id) => {
   ways = [];
   turning = null;
-  S = ALL.filter((s) => !hidden.has(s.id));
-  parts = [...new Set(S.map((s) => s.part))];
-  deck.innerHTML = S.map(
-    (s) =>
-      `<section class="slide" aria-label="${s.title}"><figure><canvas role="img" aria-label="${s.pose.alt}"></canvas></figure><div class="txt"><h2>${s.title}</h2><p>${s.how}</p></div></section>`,
-  ).join("");
+  const list = today.filter((s) => !hidden.has(s.id));
+  S = [START, ...list];
+  parts = [...new Set(list.map((s) => s.part))];
+  while (deck.children[1]) deck.children[1].remove(); // the start card stays, and so does the focus on its buttons
+  card.insertAdjacentHTML(
+    "afterend",
+    list
+      .map(
+        (s) =>
+          `<section class="slide" aria-label="${s.title}"><figure><canvas role="img" aria-label="${s.pose.alt}"></canvas></figure><div class="txt"><h2>${s.title}</h2><p>${s.how}</p></div></section>`,
+      )
+      .join(""),
+  );
   $("parts").innerHTML = parts.map((p) => `<button>${p}</button>`).join("");
   pics = [...deck.children].map((x) => x.querySelector("canvas"));
   due.clear();
   const from = ALL.findIndex((s) => s.id === id),
     i = S.findIndex((s) => ALL.indexOf(s) >= from);
   cur = loaded = -1;
-  go(i < 0 ? S.length - 1 : i, true);
+  go(from < 0 ? 0 : i < 0 ? S.length - 1 : i, true);
 };
 let cur = -1,
   clock = 0;
@@ -63,11 +115,10 @@ const show = (i) => {
   cur = i;
   clock = 0;
   near();
-  $("part").textContent = S[i].part;
+  $("part").textContent = S[i].part || "OpenStretch";
+  $("top").classList.toggle("home", !i);
+  $("sub").ariaLive = i ? "off" : "polite"; // there it says what the picks add up to
   for (const b of $("parts").children) b.setAttribute("aria-current", b.textContent === S[i].part);
-  try {
-    history.replaceState(null, "", "#" + S[i].id);
-  } catch {}
 };
 const measure = () => deck.getBoundingClientRect().height; // one slide
 let settle,
@@ -93,13 +144,19 @@ deck.addEventListener(
   },
   { passive: true },
 );
+// Back at the start card: what was finished since then makes way for the next stretches.
+const home = () => {
+  running = false;
+  deal();
+  build();
+};
 // Once the scrolling has stopped and no finger is down: if a person moved the page to another stretch, the timer goes there and stops.
 // If the page isn't on the timer's stretch then (a touch can halt it, and phones can leave it between two slides), it goes there.
 let touching = false,
   startY;
 const between = (slack = 0.02) => Math.abs(pos() - loaded) > slack;
 const land = () => {
-  if (!own && cur !== loaded) load(cur);
+  if (!own && cur !== loaded) cur ? load(cur) : home();
 };
 const settleSoon = () => {
   clearTimeout(settle);
@@ -118,6 +175,7 @@ for (const type of ["touchstart", "touchend", "touchcancel"])
     type,
     (e) => {
       touching = e.touches.length > 0;
+      if (!touching && !loaded) wakeSound(); // some phones count the end of a swipe as a tap
       startY = e.touches[0]?.clientY;
       settleSoon();
     },
@@ -131,6 +189,12 @@ deck.addEventListener(
   { passive: true },
 );
 const step = (d) => go(loaded + d);
+// The bar isn't part of what scrolls, but on the start card it asks for a swipe, so one there works too.
+let low = 0;
+$("foot").addEventListener("touchstart", (e) => (low = e.touches[0].clientY), { passive: true });
+$("foot").addEventListener("touchend", (e) => {
+  if (!loaded && low - e.changedTouches[0].clientY > 30) step(1);
+});
 // A click or tap anywhere starts and pauses the timer; swipes and the wheel scroll natively.
 const finger = matchMedia("(pointer:coarse)"),
   tap = () => (finger.matches ? "Tap" : "Click");
@@ -140,9 +204,9 @@ $("app").onclick = (e) => {
     if (!e.target.closest(".pop,#pick")) menu();
     if (!e.target.closest("button,a")) return;
   }
-  if (!e.target.closest("button,a") && !String(getSelection())) press();
+  if (!e.target.closest("button,a,#picks") && !String(getSelection())) press();
   // After a mouse click the keys go back to the page; with the keyboard, focus stays on the button.
-  if (e.detail && e.target.closest("#parts,#first,#reset")) deck.focus({ preventScroll: true });
+  if (e.detail && e.target.closest("#parts,#first,#name,#reset")) deck.focus({ preventScroll: true });
 };
 // Sideways, by swipe or trackpad, the page moves with the finger and the first stretch of the next or previous section comes in beside it.
 // drag: which way (d), that stretch (j, or -1 past the ends), its picture (el), and whether it has been let go.
@@ -152,12 +216,12 @@ const follow = (x) => {
   if (drag?.d !== d) {
     drag?.el?.remove();
     const next = parts[parts.indexOf(S[cur].part) + d],
-      j = S.findIndex((s) => s.part === next);
+      j = next ? S.findIndex((s) => s.part === next) : d < 0 && cur ? 0 : -1; // before the first section is the start card
     drag = { d, j };
     if (j >= 0 && !still()) {
       rest(j, true);
       drag.el = deck.children[j].cloneNode(true);
-      drag.el.querySelector("canvas").replaceWith(copyOf(pics[j]));
+      if (j) drag.el.querySelector("canvas").replaceWith(copyOf(pics[j]));
       $("app").append(drag.el);
     }
   }
@@ -172,7 +236,7 @@ const drop = (on) => {
   const { d, j, el } = drag,
     was = [deck, el].map((x) => x?.style.transform || "none"),
     end = () => {
-      if (on && j >= 0) go(j, true);
+      if (on && j >= 0) j ? go(j, true) : home();
       shift(0);
       el?.remove();
       drag = null;
@@ -265,7 +329,7 @@ addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("#picks")) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key,
     d =
       k === " "
@@ -289,12 +353,7 @@ addEventListener("keydown", (e) => {
 });
 // Space moves on even when a button was the last thing clicked (Enter still presses it).
 addEventListener("keyup", (e) => {
-  if (e.key === " " && !popped() && !panel()) e.preventDefault();
-});
-const fromHash = () => S.findIndex((s) => "#" + s.id === location.hash);
-addEventListener("hashchange", () => {
-  const i = fromHash();
-  if (i >= 0) go(i, true);
+  if (e.key === " " && !popped() && !panel() && !e.target.closest("#picks")) e.preventDefault();
 });
 new ResizeObserver(() => {
   size = measure();
@@ -318,6 +377,7 @@ const paint = (i, f, live = i === cur) => {
 };
 const near = (again) =>
   pics.forEach((c, i) => {
+    if (!c) return; // the start card has no picture
     const far = Math.abs(i - cur);
     if (far > 1 && c.key) clear(c);
     else if (far === 1 && (again || !c.key)) rest(i);
@@ -367,9 +427,9 @@ const still = () => calm.matches || paintFigure.slow; // drawings hold still, fo
 // What the person on screen does now is what you should be doing: move in once and stay there for a hold, and go in and out the rest of the time.
 const moment = () => {
   if (still()) return { t: 1, arrow: 1 };
-  if (own && cur !== loaded) return seen[1]; // on the way out
+  if (own && cur !== loaded) return seen?.[1] || loopAt(0); // on the way out
   const x = steps[k];
-  return cur === loaded && x.kind === "hold" ? enter(x.secs - left) : loopAt(clock);
+  return cur && cur === loaded && x.kind === "hold" ? enter(x.secs - left) : loopAt(clock);
 };
 // Slides off screen wait on their first side, in the pose they will start from, so nothing jumps as they come in.
 const rest = (i, now) => {
@@ -397,14 +457,18 @@ const keep = (key, v) => {
     localStorage[key] = v;
   } catch {}
 };
-const stepsOf = (i, from) => [{ kind: "ready", secs: moveSecs(S[from] || S[i], S[i]) }, ...S[i].plan];
+// From the start card there is time to get to the floor.
+const stepsOf = (i, from) =>
+  i ? [{ kind: "ready", secs: from > 0 ? moveSecs(S[from], S[i]) : MOVE.up }, ...S[i].plan] : [];
 // The one sound: a chime as each hold ends. chimes.js works out the wave, and it is played as a sound file, because a phone's silent switch mutes the web's other sound tools.
 // Browsers only allow sound that starts from a tap, so the first tap plays a moment of silence to unlock the player.
+// After a swipe some refuse it: then the first stretch shows a small button to turn it on.
 const RATE = 44100,
   files = {},
   player = new Audio();
-let chime = "Soft bell",
-  ready = false;
+let chime = Object.keys(CHIMES)[0],
+  ready = false,
+  refused = false;
 const wav = (x) => {
   const n = x.length * 2,
     v = new DataView(new ArrayBuffer(44 + n));
@@ -421,9 +485,12 @@ const play = (c) => {
     .play()
     .then(() => {
       ready = true;
+      refused = false;
     })
     .catch((e) => {
-      if (e.name !== "AbortError") ready = false;
+      if (e.name === "AbortError") return; // the next sound took its place
+      ready = false;
+      refused = e.name === "NotAllowedError";
     });
 };
 const ring = () => play(chime);
@@ -465,7 +532,18 @@ const put = (el, t) => {
 const draw = () => {
   const x = steps[k],
     s = S[loaded];
-  if (!x) return;
+  $("hear").hidden = !(refused && sound && running && loaded === 1);
+  if (!x) {
+    const n = today.length,
+      m = Math.round(lengthOf(today) / 60);
+    $("foot").dataset.kind = "start";
+    put($("num"), "0");
+    put($("say"), finger.matches ? "Swipe up to start" : "Click to start");
+    put($("sub"), `${n} stretch${n === 1 ? "" : "es"}, ${m} minute${m === 1 ? "" : "s"}`);
+    put($("play"), "Start");
+    $("left").style.transform = "scaleX(0)";
+    return;
+  }
   const fresh = !running && !over && k === 0 && left === x.secs,
     first = s.plan[0],
     lead = x.kind === "ready";
@@ -492,7 +570,7 @@ const draw = () => {
   put(
     $("sub"),
     over
-      ? tap() + " to start again"
+      ? tap() + " for the next ones"
       : !running && !fresh
         ? tap() + " to resume"
         : lead || fresh
@@ -506,14 +584,15 @@ const draw = () => {
   put($("play"), running ? "Pause timer" : fresh ? "Start timer" : over ? "Start again" : "Resume timer");
   swap(loaded, over ? 0 : (x.side || 0) + (x.r > 1 ? 2 : 0));
 };
-// Set the timer to the start of stretch i. It keeps running when the timer itself moved on; moving by hand stops it until the next tap.
+// Set the timer to the start of stretch i. It keeps running when the timer itself moved on. Moving by hand stops it until the next tap, but leaving the start card starts it.
 function load(i, auto) {
-  if (!auto && loaded >= 0) running = false;
+  if (!auto && loaded >= 0) running = !loaded;
+  if (running) wakeSound();
   steps = stepsOf(i, loaded);
   loaded = i;
   over = false;
   k = 0;
-  left = steps[0].secs;
+  left = i ? steps[0].secs : 0;
   awake();
   draw();
 }
@@ -535,6 +614,8 @@ const count = (dt) => {
     if (++k < steps.length) left += steps[k].secs;
     else {
       k--;
+      done[S[loaded].id] = dayNow();
+      keep("done", JSON.stringify(done));
       finish();
     }
   }
@@ -542,11 +623,9 @@ const count = (dt) => {
 };
 const press = () => {
   wakeSound();
+  if (!loaded) return cur ? land() : step(1);
   land();
-  if (over) {
-    go(0, true);
-    load(0);
-  }
+  if (over) return home();
   running = !running;
   // Starting means you are in position, so the stretch begins at once.
   if (running && k === 0 && left === steps[0].secs) {
@@ -557,6 +636,8 @@ const press = () => {
   draw();
 };
 $("play").onclick = press;
+$("hear").onclick = wakeSound;
+$("hear").append(tap() + " for sound");
 const pause = () => {
   running = false;
   awake();
@@ -572,10 +653,15 @@ const reset = () => {
   draw();
 };
 $("reset").onclick = reset;
-$("first").onclick = () => {
-  go(0, true);
-  load(0);
-  reset();
+$("first").onclick = $("name").onclick = home;
+$("picks").onchange = ({ target: x }) => {
+  if (x.name === "time") picks.minutes = +x.value;
+  else if (x.name === "place") picks.place = x.value;
+  else picks.focus = !x.value ? [] : AREAS.filter((a) => (a === x.value ? x.checked : picks.focus.includes(a)));
+  wakeSound();
+  home();
+  keep("picks", JSON.stringify(picks));
+  if (!x.matches(":focus-visible")) deck.focus({ preventScroll: true }); // after a click the keys go back to the page
 };
 const setSound = (on) => {
   sound = on;
@@ -693,7 +779,7 @@ const toast = (t) => {
 let lately;
 $("never").onclick = () => {
   menu();
-  if (S.length === 1) return choose();
+  if (S.length === 2) return choose();
   const s = S[cur];
   lately = s.id;
   hidden.add(s.id);
@@ -774,6 +860,7 @@ $("menu").onclose = () => {
   const at = S[cur].id;
   hidden = new Set(now);
   save();
+  if (!cur || !picks.minutes || S.length === 2) deal();
   build(at);
 };
 // Get the app: puts the page on the home screen, from phones and tablets only. Android gives the page its own install box to open; Apple only lets it say how.
@@ -783,6 +870,7 @@ let install;
 $("get").hidden = !apple || added;
 const inApp = !/Safari/.test(navigator.userAgent); // the browser inside another app
 $("steps").hidden = inApp;
+$("brief").hidden = inApp || !apple;
 $("safari").hidden = !inApp;
 addEventListener("beforeinstallprompt", (e) => {
   if (!finger.matches) return;
@@ -802,7 +890,22 @@ $("get").onclick = () => {
 $("how").onclick = (e) => {
   if (e.target === $("how")) $("how").close();
 };
-build(location.hash.slice(1));
+$("groups").innerHTML = [
+  ["Time", "radio", "time", TIMES.map((n) => [n, n || "All", n ? n + " minutes" : "All"])],
+  ["Position", "radio", "place", PLACES.map((p) => [p, p, p])],
+  ["Body", "checkbox", "focus", [...AREAS, ""].map((a) => [a, a || "All", a || "All"])],
+]
+  .map(
+    ([title, type, name, list]) =>
+      `<div role="${type === "radio" ? "radiogroup" : "group"}" aria-labelledby="by-${name}"><b id="by-${name}">${title}</b>${list.map(([v, t, say]) => `<label><input type="${type}" name="${name}" value="${v}" aria-label="${say}"><span>${t}</span></label>`).join("")}</div>`,
+  )
+  .join("");
+home();
+// A link that ends in a stretch's id, like #cat-cow, opens at that one.
+if (ALL.some((s) => "#" + s.id === location.hash)) {
+  today = ALL;
+  build(location.hash.slice(1));
+}
 deck.focus({ preventScroll: true });
 
 navigator.serviceWorker?.register("sw.js").catch(() => {}); // keeps a copy, so it opens offline

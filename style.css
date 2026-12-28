@@ -81,6 +81,9 @@ button {
   border-bottom: 1px solid var(--line);
   padding: 0 8px 0 20px;
 }
+#name {
+  display: none;
+}
 #part,
 #parts {
   font-size: 19px;
@@ -230,6 +233,27 @@ footer {
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
+}
+/* Only where a phone holds back the sound after a swipe. */
+#hear {
+  position: absolute;
+  z-index: 1;
+  right: 12px; /* clear of the head */
+  top: 62px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 12px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#hear[hidden],
+#hear:has(~ #toast:not([hidden])) {
+  display: none;
 }
 #toast {
   position: absolute;
@@ -406,9 +430,6 @@ dialog header div button {
 #tools button {
   color: var(--soft);
 }
-#tools #get {
-  color: var(--mat);
-}
 #tools [hidden] {
   display: none;
 }
@@ -418,7 +439,7 @@ dialog header div button {
 }
 #top svg,
 #reset svg,
-#code svg,
+#hear svg,
 #how svg {
   width: 26px;
   height: 26px;
@@ -427,21 +448,6 @@ dialog header div button {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-#code {
-  display: none;
-  align-items: center;
-  gap: 6px;
-  margin-left: 12px;
-  padding: 0 12px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--mat);
-  text-decoration: none;
-}
-#code svg {
-  width: 18px;
-  height: 18px;
 }
 #how svg {
   vertical-align: -6px;
@@ -502,8 +508,7 @@ dialog header div button {
 #top button:active,
 #reset:active,
 #pick[aria-expanded="true"],
-body:has(#menu[open]) #choose,
-body:has(#how[open]) #get {
+body:has(#menu[open]) #choose {
   color: var(--ink);
   background: var(--line);
   transition: none;
@@ -534,8 +539,260 @@ body:has(#how[open]) #get {
   #parts {
     display: block;
   }
+}
+/* The start card: a panel for each choice. A tap between the buttons does nothing, so a near miss can't start the timer. */
+#deck > :first-child {
+  /* The height of a button, from what the rest of the screen leaves, so that the card never needs scrolling. */
+  --row: min(56px, (86cqh - 347px) / 5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 0;
+  gap: 0;
+}
+#picks {
+  width: min(100%, 460px);
+  padding: 0 12px;
+  cursor: default;
+}
+#groups {
+  display: grid;
+  gap: clamp(12px, (100cqh - 640px) / 6, 20px);
+}
+#groups > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border-radius: 20px;
+  background: light-dark(#e8edff, #1a2250);
+}
+#groups b {
+  grid-column: 1/-1;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.home #part {
+  display: block;
+  font-size: 24px;
+}
+.home #parts {
+  display: none;
+}
+#picks label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--row);
+  border-radius: 99px;
+  background: var(--bg);
+  font-size: 20px;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#picks input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+#picks label:has(:checked) {
+  background: var(--mat);
+  color: var(--on);
+  font-weight: 600;
+}
+#picks label:has(:disabled) {
+  opacity: 0.4;
+}
+#picks label:has(:focus-visible) {
+  outline: 3px solid var(--hot);
+  outline-offset: 2px;
+}
+#get,
+#code {
+  width: 100%;
+  margin-top: 10px;
+  padding: 4px 0;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--soft);
+  text-wrap: balance;
+}
+#code {
+  display: none;
+  color: var(--mat);
+  font-weight: 600;
+  line-height: 36px;
+  text-align: center;
+  text-decoration: none;
+}
+#get b {
+  color: var(--mat);
+  font-weight: 600;
+}
+#get svg,
+#code svg {
+  width: 19px;
+  height: 19px;
+  vertical-align: -4px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Shorter screens pack it closer. */
+@container (max-height: 719px) {
+  #deck > :first-child {
+    --row: min(56px, (86cqh - 283px) / 5);
+  }
+  #groups {
+    gap: 8px;
+  }
+  #groups > div {
+    gap: 4px 6px;
+    padding: 6px 10px 10px;
+  }
+  #groups b {
+    font-size: 18px;
+    line-height: 24px;
+  }
+  #picks label {
+    font-size: min(19px, 5.6cqw);
+  }
+  #get,
   #code {
-    display: flex;
+    margin-top: 2px;
+    font-size: 16px;
+  }
+  #get {
+    line-height: 1.35;
+  }
+}
+/* On the shortest ones the names move to the left. */
+@container (max-height: 589px) {
+  #deck > :first-child {
+    --row: min(52px, (86cqh - 190px) / 5);
+  }
+  #groups {
+    gap: 6px;
+  }
+  #groups > div {
+    grid-template-columns: 18.6cqw repeat(3, minmax(0, 1fr));
+    padding: 6px;
+  }
+  #groups b {
+    grid-area: 1/1 / span 2;
+    font-size: min(18px, 4.7cqw);
+    line-height: var(--row);
+  }
+  #picks label {
+    font-size: min(19px, 4.7cqw);
+  }
+}
+/* The very shortest say only "Get the app". */
+@container (max-height: 479px) {
+  #deck > :first-child {
+    --row: 44px;
+  }
+  #groups {
+    gap: 4px;
+  }
+  #groups > div {
+    padding: 4px 6px;
+  }
+  #brief {
+    display: none;
+  }
+}
+/* A phone on its side has the panels next to each other. */
+@container (orientation: landscape) and (max-height: 589px) {
+  #picks {
+    width: min(100%, 900px);
+  }
+  #groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #groups > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+  }
+  #groups b {
+    grid-area: auto / 1 / auto / -1;
+    line-height: 20px;
+  }
+  #picks label {
+    font-size: 16px;
+  }
+  #brief {
+    display: inline;
+  }
+}
+/* The list of all stretches opens from the start card only. */
+#top:not(.home) #choose {
+  display: none;
+}
+.home #first,
+.home #never {
+  visibility: hidden;
+}
+[data-kind="start"] #reset {
+  display: none;
+}
+[data-kind="start"] #num {
+  visibility: hidden; /* it keeps the row as tall as on a stretch, so nothing jumps */
+  width: 48px;
+  min-width: 0;
+}
+#num,
+#go {
+  grid-area: 1/1;
+}
+#go {
+  justify-self: center;
+  width: clamp(40px, 6cqh, 56px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#go .on {
+  fill: currentColor;
+}
+@media (pointer: coarse) {
+  #go .on {
+    display: none;
+  }
+}
+@media not (pointer: coarse) {
+  #go .up {
+    display: none;
+  }
+}
+footer:not([data-kind="start"]) #go {
+  display: none;
+}
+/* On the start card the bar is the start button. */
+[data-kind="start"] #bar {
+  --b: var(--mat);
+  --f: var(--on);
+}
+[data-kind="start"] #say {
+  font-size: clamp(24px, 7.2cqw, 34px);
+}
+[data-kind="start"] #sub {
+  font-size: 19px;
+}
+@container (orientation: landscape) and (max-height: 589px) {
+  [data-kind="start"] #say {
+    font-size: 24px;
+  }
+  [data-kind="start"] #sub {
+    font-size: 17px;
   }
 }
 /* Narrow phones: six icons still fit. */
@@ -568,8 +825,7 @@ body:has(#how[open]) #get {
   #part {
     display: block;
   }
-  #parts,
-  #code {
+  #parts {
     display: none;
   }
   .slide {
@@ -600,5 +856,53 @@ body:has(#how[open]) #get {
   }
   #bar {
     padding: 4px 16px;
+  }
+}
+/* On a computer: the name stays at the left and leads home, and the start card links to the code. */
+@media not (pointer: coarse) {
+  #get[hidden] + #code {
+    display: block;
+  }
+  #tools #first,
+  .home #part {
+    display: none;
+  }
+  #name {
+    display: block;
+    margin-left: -8px;
+    padding: 0 8px;
+    border-radius: 12px;
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--mat);
+  }
+  #top button#name:hover {
+    color: var(--mat);
+  }
+  #tools {
+    margin-left: auto;
+  }
+  #part,
+  #parts {
+    margin-left: 12px;
+    border-left: 1px solid var(--line);
+    padding-left: 20px;
+  }
+  #parts {
+    padding-left: min(8px, 0.8cqw);
+  }
+  /* In a narrow window the section names go first, down to the current one, then that one too. */
+  @container (max-width: 899px) {
+    #parts {
+      display: none;
+    }
+    #part {
+      display: block;
+    }
+  }
+  @container (max-width: 519px) {
+    #part {
+      display: none;
+    }
   }
 }

@@ -45,8 +45,8 @@ const TONES = {
 };
 // name: [seconds long, room, ...notes]. A note is [what, pitch, starts after, loudness].
 const CHIMES = {
-  "Soft bell": [1.5, 0.5, ["bell", 698, 0, 1]],
   "Singing bowl": [1.5, "hall", ["bowl", 311, 0, 1]],
+  "Soft bell": [1.5, 0.5, ["bell", 698, 0, 1]],
   Marimba: [1.5, "hall", ["marimba", 392, 0, 0.9], ["marimba", 523, 0.14, 0.9], ["marimba", 659, 0.28, 1]],
   Kalimba: [1.5, 0.35, ["kalimba", 330, 0, 0.9], ["kalimba", 494, 0.17, 0.8], ["kalimba", 415, 0.36, 1]],
   "Hand pan": [1.5, 0.5, ["pan", 220, 0, 1], ["pan", 330, 0.24, 0.75]],
