@@ -3,7 +3,7 @@
 const LET_GO = 3;
 // Seconds to get from one stretch into the next, by how much the body moves: only the arms, the head or a small shift; the legs too;
 // or lying down, rolling over or getting up. Switching sides counts as moving from a stretch to itself.
-const MOVE = { small: 4, legs: 5, big: 6 },
+const MOVE = { small: 4, legs: 6, big: 8 },
   height = (s) => (s.place === "sitting" ? "kneeling" : s.place), // between kneeling and sitting only the legs move
   moveSecs = (a, b) => (height(a) !== height(b) ? MOVE.big : a.legs && a.legs === b.legs ? MOVE.small : MOVE.legs);
 const planOf = (s) => {

@@ -5,7 +5,7 @@
 // of them does it on both sides. Keep it in step with the sentence in how.
 // place: standing, kneeling, sitting, back or front (lying on it).
 // legs: a name shared by the stretches with the legs in the same spot. Leave it out when no other has them there, or when they change with the side.
-//   place and legs set the time to get into a stretch: 4 seconds with the same legs, 5 when the legs move, 6 to lie down, roll over or get up.
+//   place and legs set the time to get into a stretch: 4 seconds with the same legs, 6 when the legs move, 8 to lie down, roll over or get up.
 //
 // pose: the 3D figure. It moves between a start pose (from) and the full stretch (to, which lists only what changes).
 //   A place is [x, y, z] in meters: x to the right of the picture, y up from the floor, z toward the viewer. A direction is the same, of any length.
