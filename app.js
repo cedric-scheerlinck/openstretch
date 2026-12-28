@@ -175,7 +175,6 @@ for (const type of ["touchstart", "touchend", "touchcancel"])
     type,
     (e) => {
       touching = e.touches.length > 0;
-      if (!touching && !loaded) wakeSound(); // some phones count the end of a swipe as a tap
       startY = e.touches[0]?.clientY;
       settleSoon();
     },
@@ -457,18 +456,16 @@ const keep = (key, v) => {
     localStorage[key] = v;
   } catch {}
 };
-// From the start card there is time to get to the floor.
+// The first stretch waits for a tap, which skips its get-ready time, so it only needs a number there.
 const stepsOf = (i, from) =>
   i ? [{ kind: "ready", secs: from > 0 ? moveSecs(S[from], S[i]) : MOVE.up }, ...S[i].plan] : [];
 // The one sound: a chime as each hold ends. chimes.js works out the wave, and it is played as a sound file, because a phone's silent switch mutes the web's other sound tools.
 // Browsers only allow sound that starts from a tap, so the first tap plays a moment of silence to unlock the player.
-// After a swipe some refuse it: then the first stretch shows a small button to turn it on.
 const RATE = 44100,
   files = {},
   player = new Audio();
 let chime = Object.keys(CHIMES)[0],
-  ready = false,
-  refused = false;
+  ready = false;
 const wav = (x) => {
   const n = x.length * 2,
     v = new DataView(new ArrayBuffer(44 + n));
@@ -485,12 +482,9 @@ const play = (c) => {
     .play()
     .then(() => {
       ready = true;
-      refused = false;
     })
     .catch((e) => {
-      if (e.name === "AbortError") return; // the next sound took its place
-      ready = false;
-      refused = e.name === "NotAllowedError";
+      if (e.name !== "AbortError") ready = false;
     });
 };
 const ring = () => play(chime);
@@ -532,7 +526,6 @@ const put = (el, t) => {
 const draw = () => {
   const x = steps[k],
     s = S[loaded];
-  $("hear").hidden = !(refused && sound && running && loaded === 1);
   if (!x) {
     const n = today.length,
       m = Math.round(lengthOf(today) / 60);
@@ -584,10 +577,9 @@ const draw = () => {
   put($("play"), running ? "Pause timer" : fresh ? "Start timer" : over ? "Start again" : "Resume timer");
   swap(loaded, over ? 0 : (x.side || 0) + (x.r > 1 ? 2 : 0));
 };
-// Set the timer to the start of stretch i. It keeps running when the timer itself moved on. Moving by hand stops it until the next tap, but leaving the start card starts it.
+// Set the timer to the start of stretch i. It keeps running when the timer itself moved on. Moving by hand, from the start card too, stops it until the next tap.
 function load(i, auto) {
-  if (!auto && loaded >= 0) running = !loaded;
-  if (running) wakeSound();
+  if (!auto && loaded >= 0) running = false;
   steps = stepsOf(i, loaded);
   loaded = i;
   over = false;
@@ -623,9 +615,9 @@ const count = (dt) => {
 };
 const press = () => {
   wakeSound();
-  if (!loaded) return cur ? land() : step(1);
   land();
   if (over) return home();
+  if (!loaded) return step(1); // the first stretch waits there for a tap of its own
   running = !running;
   // Starting means you are in position, so the stretch begins at once.
   if (running && k === 0 && left === steps[0].secs) {
@@ -636,8 +628,6 @@ const press = () => {
   draw();
 };
 $("play").onclick = press;
-$("hear").onclick = wakeSound;
-$("hear").append(tap() + " for sound");
 const pause = () => {
   running = false;
   awake();
