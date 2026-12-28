@@ -10,6 +10,7 @@ const FILES = [
   "app.js",
   "manifest.webmanifest",
   "icon.png",
+  "qr.svg",
   "font/outfit.woff2",
 ];
 oninstall = (e) => {

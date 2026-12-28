@@ -6,6 +6,7 @@ A static web app: no server, no build step, no dependencies. Keep it that way, a
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Stretches: which, order, wording, times, poses          | `stretches.js` (format at the top)                                                           |
 | Drawing colors, body and clothes                        | `LOOK` at the top of `figure.js`, and the shapes in `NET` below                              |
+| The QR code on the start card                           | `qr.svg`, made for the live address: make a new one if the app moves                         |
 | Page colors, type, layout                               | `style.css` (colors at the top)                                                              |
 | Areas, the core and how a routine is picked             | `mix.js`                                                                                     |
 | Times on the start card                                 | `TIMES` in `app.js`                                                                          |

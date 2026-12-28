@@ -278,6 +278,36 @@ dialog {
 dialog::backdrop {
   background: #0009;
 }
+/* The QR code: as big as the screen allows, and dark on white in dark mode too, so any phone can scan it. */
+#qr {
+  width: min(480px, 100% - 24px, 100dvh - 92px);
+  height: fit-content;
+  margin: auto;
+  border-radius: 28px;
+  background: #fff;
+  color: #131a3a;
+  cursor: pointer;
+}
+#qr[open] {
+  display: grid;
+  grid-template-columns: 1fr 60px;
+  align-items: center;
+}
+#qr b {
+  padding: 10px 0 10px 24px;
+  font-size: min(24px, 5.6vw);
+  line-height: 1.2;
+}
+#qr button {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+}
+#qr img {
+  grid-column: 1/-1;
+  width: 100%;
+  display: block;
+}
 /* The card that says how to get the app. */
 #how {
   width: min(400px, 100% - 24px);
@@ -420,7 +450,8 @@ dialog header div button {
 }
 #top svg,
 #reset svg,
-#how svg {
+#how svg,
+#qr svg {
   width: 26px;
   height: 26px;
   fill: none;
@@ -711,13 +742,12 @@ body:has(#menu[open]) #choose {
     display: inline;
   }
 }
-/* The list of all stretches opens from the start card only. */
-#top:not(.home) #choose {
+/* Sharing and the list of all stretches are on the start card only. */
+#top:not(.home) :is(#share, #choose) {
   display: none;
 }
-.home #first,
-.home #never {
-  visibility: hidden;
+.home :is(#first, #never) {
+  display: none;
 }
 [data-kind="start"] #reset {
   display: none;

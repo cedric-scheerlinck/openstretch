@@ -877,6 +877,9 @@ $("get").onclick = () => {
   install = null; // it opens once; the browser sends another if it can be asked again
   $("get").hidden = true;
 };
+// The code that someone beside you can scan. A tap anywhere closes it.
+$("share").onclick = () => $("qr").showModal();
+$("qr").onclick = () => $("qr").close();
 $("how").onclick = (e) => {
   if (e.target === $("how")) $("how").close();
 };
