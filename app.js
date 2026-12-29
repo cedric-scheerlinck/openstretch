@@ -147,6 +147,7 @@ deck.addEventListener(
 // Back at the start card: what was finished since then makes way for the next stretches.
 const home = () => {
   running = false;
+  spent = peeking = 0;
   deal();
   build();
 };
@@ -400,7 +401,7 @@ const swap = (i, way, quick) => {
     return;
   }
   if (!quick && !still()) {
-    if (turning?.[0] !== i) turning = [i, 0, seen[1]];
+    if (turning?.[0] !== i) turning = [i, 0, seen ? seen[1] : loopAt(0)];
     turning[3] = way;
     return;
   }
@@ -426,6 +427,7 @@ const still = () => calm.matches || paintFigure.slow; // drawings hold still, fo
 // What the person on screen does now is what you should be doing: move in once and stay there for a hold, and go in and out the rest of the time.
 const moment = () => {
   if (still()) return { t: 1, arrow: 1 };
+  if (over && after) return { t: 0, arrow: 0 };
   if (own && cur !== loaded) return seen?.[1] || loopAt(0); // on the way out
   const x = steps[k];
   return cur && cur === loaded && x.kind === "hold" ? enter(x.secs - left) : loopAt(clock);
@@ -459,7 +461,7 @@ const keep = (key, v) => {
 // The first stretch waits for a tap, which skips its get-ready time, so it only needs a number there.
 const stepsOf = (i, from) =>
   i ? [{ kind: "ready", secs: from > 0 ? moveSecs(S[from], S[i]) : MOVE.up }, ...S[i].plan] : [];
-// The one sound: a chime as each hold ends. chimes.js works out the wave, and it is played as a sound file, because a phone's silent switch mutes the web's other sound tools.
+// The sound: a chime as each hold ends. chimes.js works out the wave, and it is played as a sound file, because a phone's silent switch mutes the web's other sound tools.
 // Browsers only allow sound that starts from a tap, so the first tap plays a moment of silence to unlock the player.
 const RATE = 44100,
   files = {},
@@ -495,7 +497,7 @@ const wakeSound = () => {
 let lock = null,
   asking = false;
 const awake = async () => {
-  const want = running && document.visibilityState === "visible";
+  const want = (running || treat) && document.visibilityState === "visible";
   if (!want) {
     lock?.release().catch(() => {});
     lock = null;
@@ -511,9 +513,10 @@ const awake = async () => {
     });
   } catch {}
   asking = false;
-  if (!running) awake();
+  if (!running && !treat) awake();
 };
 document.addEventListener("visibilitychange", () => {
+  if (treat?.on) player.pause();
   if (document.visibilityState === "visible") {
     last = 0;
     if (running) wakeSound();
@@ -563,7 +566,9 @@ const draw = () => {
   put(
     $("sub"),
     over
-      ? tap() + " for the next ones"
+      ? treat
+        ? ""
+        : tap() + " for the next ones"
       : !running && !fresh
         ? tap() + " to resume"
         : lead || fresh
@@ -575,16 +580,18 @@ const draw = () => {
   $("left").style.transform =
     `scaleX(${!over && !fresh && (x.kind === "hold" || x.kind === "move") ? 1 - left / x.secs : 0})`;
   put($("play"), running ? "Pause timer" : fresh ? "Start timer" : over ? "Start again" : "Resume timer");
-  swap(loaded, over ? 0 : (x.side || 0) + (x.r > 1 ? 2 : 0));
+  if (!(over && treat)) swap(loaded, over ? 0 : (x.side || 0) + (x.r > 1 ? 2 : 0));
 };
 // Set the timer to the start of stretch i. It keeps running when the timer itself moved on. Moving by hand, from the start card too, stops it until the next tap.
 function load(i, auto) {
   if (!auto && loaded >= 0) running = false;
+  leave();
   steps = stepsOf(i, loaded);
   loaded = i;
   over = false;
   k = 0;
   left = i ? steps[0].secs : 0;
+  prime();
   awake();
   draw();
 }
@@ -596,24 +603,138 @@ const finish = () => {
   running = false;
   over = true;
   left = 0;
+  celebrate();
   awake();
 };
+// The treat after the last stretch: a longer routine gets a better one. ending.js and its files come in as the last stretch begins, and it is made ready meanwhile.
+const EXTRA = ["sky.js", "holds.js", "moves.js", "tune.js", "ending.js"],
+  VERSION = document.currentScript.src.split("?")[1] || "";
+let spent = 0, // seconds the timer has run since the start card
+  peeking = 0, // an ending is only being looked at, so nothing is remembered
+  after = false, // an ending has played, so he stands at ease
+  treat = null, // from the end of the last stretch until the ending is over. on: it is playing
+  made = {},
+  extras;
+const fetchEnding = () =>
+  (extras ??= Promise.all(
+    ["ending.css", ...EXTRA].map(
+      (f) =>
+        new Promise((onload, onerror) => {
+          const url = f + "?" + VERSION,
+            css = f.endsWith("css"),
+            el = document.createElement(css ? "link" : "script");
+          document.head.append(
+            Object.assign(el, css ? { rel: "stylesheet", href: url } : { src: url, async: false }, { onload, onerror }),
+          );
+        }),
+    ),
+  ));
+const endingOf = (secs) => {
+  const name = endingFor(secs / 60),
+    from = pics[loaded].parentNode,
+    key = [name, sound && chime, still()].join();
+  if (name && (made.key !== key || made.from !== from || made.used)) {
+    const e = ending(name, {
+        box: $("app"),
+        from,
+        play: playFile,
+        still: still(),
+        same: false,
+        first: sound ? chimeWave(chime, RATE) : null,
+        dark: () => {
+          if (still()) return;
+          after = true; // from here on he stands at ease behind it
+          swap(loaded, 0, true);
+          paint(loaded, { t: 0, arrow: 0 }, false);
+        },
+      }),
+      it = (made = { key, from, e, name });
+    e.prepare().then(() => (it.ready = true));
+  }
+  return name && made;
+};
+// Get it ready during the last stretch, and again if the chime or the sound changes meanwhile.
+const prime = () => {
+  if (loaded < 1 || loaded < S.length - 1 || over) return;
+  fetchEnding()
+    .then(
+      () =>
+        loaded === S.length - 1 && !over && endingOf(spent + left + steps.slice(k + 1).reduce((n, x) => n + x.secs, 0)),
+    )
+    .catch(() => {});
+};
+const playFile = async (url) => {
+  if (!sound || !url) return null;
+  player.src = url;
+  await Promise.race([player.play().catch(() => {}), new Promise((ok) => setTimeout(ok, 500))]);
+  return player;
+};
+// It starts as the last hold ends. Its sound file begins with the chime. If it isn't ready by then, the chime rings by itself first.
+const celebrate = async () => {
+  const mine = (treat = {});
+  after = false;
+  try {
+    let it = typeof endingFor === "function" && endingOf(spent);
+    if (!it?.ready) {
+      if (sound) ring();
+      const chimed = new Promise((ok) => setTimeout(ok, 1700));
+      await fetchEnding();
+      it = endingOf(spent);
+      if (it) await Promise.all([chimed, it.e.prepare()]);
+    } else if (sound && still()) ring(); // the still one has no sound of its own
+    if (treat !== mine) return;
+    if (it) {
+      if (seen) paint(loaded, seen[1], false); // he stays as he is while it gets dark
+      treat.on = it.e;
+      it.used = true;
+      await it.e.play();
+    }
+  } catch {} // no connection and no saved copy: then there is none
+  if (treat !== mine) return;
+  treat = null;
+  player.muted = false;
+  clock = 0;
+  awake();
+  draw();
+};
+// Moving on ends it early. It fades by itself.
+const leave = () => {
+  treat?.on?.stop();
+  treat = null;
+  player.muted = false;
+};
+// While it plays, a tap anywhere but on the sound button only ends it.
+$("app").addEventListener(
+  "click",
+  (e) => {
+    if (!made.e?.playing || e.target.closest("#mute")) return;
+    e.stopPropagation();
+    e.preventDefault();
+    made.e.stop();
+  },
+  true,
+);
 const count = (dt) => {
   left -= dt;
+  spent += dt;
   if (left <= 0) {
-    if (sound && ["hold", "move"].includes(steps[k].kind)) ring();
+    const end = loaded === S.length - 1 && k === steps.length - 1; // then the ending rings it
+    if (sound && !end && ["hold", "move"].includes(steps[k].kind)) ring();
     awake();
     if (++k < steps.length) left += steps[k].secs;
     else {
       k--;
-      done[S[loaded].id] = dayNow();
-      keep("done", JSON.stringify(done));
+      if (!peeking) {
+        done[S[loaded].id] = dayNow();
+        keep("done", JSON.stringify(done));
+      }
       finish();
     }
   }
   draw();
 };
 const press = () => {
+  if (made.e?.playing) return made.e.stop();
   wakeSound();
   land();
   if (over) return home();
@@ -657,6 +778,8 @@ const setSound = (on) => {
   sound = on;
   keep("sound", on ? "on" : "off");
   $("mute").setAttribute("aria-pressed", on);
+  if (treat?.on) player.muted = !on;
+  prime();
 };
 $("mute").onclick = () => {
   setSound(!sound);
@@ -666,6 +789,7 @@ $("mute").onclick = () => {
 const setChime = (c) => {
   chime = c;
   for (const b of $("chimes").querySelectorAll("button")) b.setAttribute("aria-pressed", b.textContent === c);
+  prime();
 };
 // The chime menu.
 const popped = () => !$("chimes").hidden;
@@ -740,6 +864,7 @@ const tick = (now) => {
   last = now;
   // The timer waits while a person is moving the page, and does not move on while a finger is down or the page is still moving.
   if (running && (own || !between()) && (left > dt || k < steps.length - 1 || !(touching || drag || own))) count(dt);
+  if (made.e?.playing) return requestAnimationFrame(tick); // the ending draws the figure now
   for (const [i, f] of due) {
     paint(i, f, false);
     break;
@@ -925,6 +1050,18 @@ if (ALL.some((s) => "#" + s.id === location.hash)) {
   today = ALL;
   build(location.hash.slice(1));
 }
+// ?ending=30 at the end of the address waits at the last seconds of a 30 minute routine, to look at its ending.
+const peek = (minutes) => {
+  go(S.length - 1, true);
+  peeking = 1;
+  k = steps.length - 1;
+  left = 4;
+  spent = minutes * 60 - left;
+  prime();
+  draw();
+};
+const asked = +new URLSearchParams(location.search).get("ending");
+if (asked > 0) peek(asked);
 deck.focus({ preventScroll: true });
 
 navigator.serviceWorker?.register("sw.js").catch(() => {}); // keeps a copy, so it opens offline

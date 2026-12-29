@@ -329,6 +329,7 @@ const solve = (p) => {
   const arm = (s, j) => {
     const sd = j ? -1 : 1;
     let sh = add(add(neck, chest.u, -0.064), chest.r, 0.154 * sd);
+    if (s.pose) return (arms[j] = s.pose(sh, sd, chest, legs[j], p.keep?.[j])); // a dancing arm brings its own way to bend
     let to = s.grab ? mix(place(s.grab[0]), place(s.grab[1]), s.grab[2]) : place(s.hand);
     if (s.aside) to = add(to, legs[+/left/.test(s.grab[1][0])].out, s.aside);
     const way = unit(s.swing || sub(to, sh)),
@@ -563,6 +564,9 @@ uniform vec3 top[2],knee[2],ankle[2],cap[2],toe[2],up[2],side[2],sh[2],el[2],wr[
 uniform float tuck[2];
 uniform vec4 mat,feelA[4],feelB[4],arrow[2];uniform vec3 wallC[2],wallS[2];
 uniform vec3 skin,shirt,shorts,hair,matC,back,wall,hot;
+// At night (the endings): how much is left of the day's light, up to four colored lamps, and where the picture fades out at the bottom.
+uniform vec4 night;uniform vec3 dim,lampD[4],lampC[4],ball;uniform vec4 floorC[4]; // night: on, disco, bottom of the fade, its height
+uniform vec2 beat; // the time, for the lit floor, and how far the disco ball has turned
 uniform ivec3 part; // which piece, which side or number, which finger, toe or face
 float capsule(vec3 p,vec3 a,vec3 b,float r){p-=a;b-=a;return length(p-b*clamp(dot(p,b)/dot(b,b),0.,1.))-r;}
 vec3 in3(vec3 p,vec3 x,vec3 y,vec3 z){return vec3(dot(p,x),dot(p,y),dot(p,z));}
@@ -712,7 +716,7 @@ void main(){
     for(int n=0;n<4;n++){vec3 e=(n==0?vec3(1,-1,-1):n==1?vec3(-1,-1,1):n==2?vec3(-1,1,-1):vec3(1))*.0012;N+=e*shape(P+e);}
     N=normalize(N);
     if(hem>0.){if(k!=9&&t>(k==10?.072:.11))P=C+d*t*.6;vec3 o=T*sign(q.z);N=normalize(mix(N,o,min(1.,hem*2.)));P+=-d*t*.35*max(0.,hem-.4)+o*.004*min(1.,hem*2.5);} // the edge of a sleeve, a leg or the shirt
-  }else if(k==13){vec2 z=q.xy*(.35+.65*abs(q.xy))*2.1;P=vec3(mat.x+z.x,-.024,mat.y+z.y);N=vec3(0,1,0);}
+  }else if(k==13){vec2 z=q.xy*(.35+.65*abs(q.xy))*2.1;P=vec3(mat.x+z.x,-.024*(1.-night.y),mat.y+z.y);N=vec3(0,1,0);}
   else if(k==14){
     vec2 v=clamp(q.xy,-1.,1.),e=max(abs(v)-.8,0.)*5.,o=e;float m=max(abs(q.x),abs(q.y));
     if(min(e.x,e.y)>0.)e*=max(e.x,e.y)/length(e);
@@ -738,6 +742,20 @@ void main(){
 const PAINT = `${NAMES}
 in vec3 P,N;in vec2 light;out vec4 O;
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}
+// The spots a mirror ball throws, seen from it in direction d.
+float spots(vec3 d){
+  float row=floor(asin(clamp(d.y,-1.,1.))/.17),n=max(5.,floor(36.*cos((row+.5)*.17))),lon=(atan(d.z,d.x)+beat.y)/6.2832*n;
+  vec2 q=vec2(fract(lon)-.5,asin(clamp(d.y,-1.,1.))/.17-row-.5);
+  return smoothstep(.3,.12,length(q))*step(.55,hash(vec2(mod(floor(lon),n),row)));}
+// The dance floor: tiles that slowly trade colors, all about equally bright, so the floor never flashes.
+vec4 tiles(vec3 p){
+  vec2 q=(p.xz-mat.xy)/.4+.5,i=floor(q),e=abs(fract(q)-.5);
+  float k=hash(i)*4.+beat.x*.5+i.x*.5,f=smoothstep(.55,1.,fract(k)),w=.012+length(fwidth(q))*.7;
+  vec3 c=mix(floorC[int(mod(floor(k),4.))].rgb,floorC[int(mod(floor(k)+1.,4.))].rgb,f);
+  float in2=smoothstep(.5,.5-w,max(e.x,e.y)+.03);
+  vec2 far=abs(p.xz-mat.xy);
+  return vec4(mix(vec3(.012,.008,.03),c*(.75-.5*dot(fract(q)-.5,fract(q)-.5)),in2),1.-step(1.4,max(far.x,far.y)));}
 void main(){
   int k=part.x;vec3 rd=normalize(P-eye),n=normalize(N),bg=lin(back),c;
   float lit=dot(n,sun),shade=light.x,open=light.y;
@@ -766,7 +784,19 @@ void main(){
   else if(k==14)c=lin(matC)*mix(vec3(.3,.34,.62),vec3(1),mix(.52,1.,shade)*mix(.55,1.,open))*(n.y>.6?1.:.78);
   else if(k==15)c=lin(wall)*mix(vec3(.45,.5,.8),vec3(1),mix(.6,1.,shade)*mix(.7,1.,open))*mix(.8,1.,clamp(lit,0.,1.));
   else c=lin(hot);
-  O=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1);}`;
+  float seen=1.;
+  if(night.x>0.){
+    vec3 a=c;c*=dim;
+    if(k<13){
+      float edge=pow(1.-max(dot(n,-rd),0.),2.5);a=pow(a,vec3(.9));
+      for(int i=0;i<4;i++)c+=a*lampC[i]*(max(dot(n,lampD[i])+.25,0.)/1.25*mix(.45,1.,open)+edge*.5*max(dot(n,lampD[i])+.5,0.));
+      vec3 d=normalize(P-ball);c+=a*night.y*.9*spots(d)*max(dot(n,-d),0.);
+    }else if(k==13&&night.y>0.){
+      vec4 t=tiles(P);c=t.rgb*mix(.3,1.,shade)*mix(.45,1.,open)*.5+t.rgb*spots(normalize(P-ball))*.7;seen=t.a;
+    }else if(k==13){seen=.9*smoothstep(1.5,.2,length((P.xz-mat.xy)*vec2(1,1.4)));c=vec3(.012,.017,.062)*mix(.35,1.,shade)*mix(.5,1.,open);}
+    seen*=night.w>0.?clamp((gl_FragCoord.y-night.z)/night.w,0.,1.):1.;
+  }
+  O=vec4(pow(clamp(c,0.,1.),vec3(1./2.2))*seen,seen);}`;
 
 // The nets. round: points round the bone. along: rows from one end to the other. ends: rows over each rounded end, or a hem.
 const span = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
@@ -820,7 +850,7 @@ const slower = (ms) => {
   else if (ms > 150) paintFigure.slow = true;
 };
 const start = () => {
-  gl = stage.getContext("webgl2", { antialias: true, alpha: false });
+  gl = stage.getContext("webgl2", { antialias: true });
   if (!gl) return;
   const pr = gl.createProgram();
   [
@@ -988,18 +1018,24 @@ const viewOf = (P, wide) => {
 // It answers false while it isn't ready, so the caller can try again.
 const paintFigure = (canvas, P, x, arrow = 0, live = false) => {
   if (!canDraw()) return false;
-  const W = Math.round(canvas.clientWidth * Math.min(finest, Math.max(2, devicePixelRatio || 1))),
+  const W = Math.round(canvas.clientWidth * (P.dots || Math.min(finest, Math.max(2, devicePixelRatio || 1)))),
     H = Math.round((W / canvas.clientWidth) * canvas.clientHeight),
     to = live ? stage : canvas,
     key = [x.toFixed(4), arrow.toFixed(2), W, H].join();
   if (!W || !H) return false;
   if (live && stage.parentNode !== canvas.parentNode) canvas.after(stage);
   if (to.key === key && to.pose === P) return true; // holding still costs nothing
-  const S = viewOf(P, W / H),
-    b = solve(poseAt(P, x));
+  const S = P.body ? P.shot : viewOf(P, W / H),
+    b = P.body || solve(poseAt(P, x)),
+    night = P.night; // an ending hands over a finished body and its own light
   if (stage.width !== W || stage.height !== H) [stage.width, stage.height] = [W, H];
   gl.viewport(0, 0, W, H);
+  if (night) gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (night) {
+    gl.clearColor(...LOOK.back.match(/\w\w/g).map((c) => parseInt(c, 16) / 255), 1);
+    for (const k in night) set(k, night[k], { night: 4, beat: 2, floorC: 4 }[k]);
+  } else set("night", [0, 0, 0, 0], 4);
   const all = (list, names) => {
     for (const k in names)
       set(
@@ -1031,7 +1067,7 @@ const paintFigure = (canvas, P, x, arrow = 0, live = false) => {
   );
   set("mat", S.mat, 4);
   const walls = P.walls || [],
-    feel = [...feelOf(P, b), 0, 0, 0, 0].slice(0, 4).map((f) => f || [[0, 0, 0], [0, 0, 0], 0]);
+    feel = [...(P.feel ? feelOf(P, b) : []), 0, 0, 0, 0].slice(0, 4).map((f) => f || [[0, 0, 0], [0, 0, 0], 0]);
   if (walls[0]) {
     set(
       "wallC",
@@ -1053,7 +1089,9 @@ const paintFigure = (canvas, P, x, arrow = 0, live = false) => {
     4,
   );
   for (const p of PIECES)
-    if (p[1] !== 15) lay(p);
+    if (night?.night[1] && p[1] === 14)
+      continue; // no mat on the dance floor
+    else if (p[1] !== 15) lay(p);
     else if (walls[0]) lay([p[0], 15, walls.length, 5]);
   if (P.push && arrow > 0) {
     const from = P.push.slice(0, 3),
