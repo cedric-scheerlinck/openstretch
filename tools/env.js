@@ -5,8 +5,8 @@ const fs = require("fs"),
 module.exports = (holds = true) =>
   new Function(
     "requestAnimationFrame",
-    read("figure.js").replace(/document\.createElement\("canvas"\)/, "{addEventListener(){}}") +
-      (holds ? read("holds.js") : "") +
-      read("moves.js") +
+    read("app/figure.js").replace(/document\.createElement\("canvas"\)/, "{addEventListener(){}}") +
+      (holds ? read("ending/holds.js") : "") +
+      read("ending/moves.js") +
       ";return {MOVES,keepOn,solve,sub,add,mix,dot,unit,mul,cross,legSkin,legCloth,headSkin,trunk,armSkin,inHand}",
   )(() => 0);

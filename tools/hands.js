@@ -1,4 +1,4 @@
-// node tools/hands.js: works out how the hands stay on the body in every script, and writes holds.js.
+// node tools/hands.js: works out how the hands stay on the body in every script, and writes ending/holds.js.
 const e = require("./env.js")(false),
   { MOVES, keepOn, solve, add, mul, inHand } = e,
   FINE = 2; // worked out twice as finely as it is stored
@@ -63,7 +63,7 @@ const text = MOVES.names.map((name) => {
   return `  ${name}: "${Buffer.from(out).toString("base64")}",\n`;
 });
 require("fs").writeFileSync(
-  __dirname + "/../holds.js",
+  __dirname + "/../ending/holds.js",
   `// Made by tools/hands.js. See moves.js.\nconst HOLDS = {\n${text.join("")}};\n`,
 );
 console.log("largest number", most, "of 127");

@@ -6,7 +6,7 @@
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "icons": [
-    { "src": "icon.png?v=17", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-android.png?v=17", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "images/icon.png?v=17", "sizes": "512x512", "type": "image/png" },
+    { "src": "images/icon-android.png?v=17", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

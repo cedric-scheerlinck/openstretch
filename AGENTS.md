@@ -2,23 +2,26 @@
 
 A static web app: no server, no build step, no dependencies. Keep it that way, and keep it small.
 
-| To change                                               | Edit                                                                                        |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Stretches: which, order, wording, times, poses          | `stretches.js` (format at the top)                                                          |
-| Drawing colors, body and clothes                        | `LOOK` at the top of `figure.js`, and the shapes in `NET` below                             |
-| The QR code on the start card                           | `qr.svg`, made for the live address: make a new one if the app moves                        |
-| Page colors, type, layout                               | `style.css` (colors at the top)                                                             |
-| Areas, the core and how a routine is picked             | `mix.js`                                                                                    |
-| Times on the start card                                 | `TIMES` in `app.js`                                                                         |
-| End-of-hold chimes                                      | `CHIMES` in `chimes.js`                                                                     |
-| Timer, gaps between stretches, swipes, keys, chime menu | `app.js`                                                                                    |
-| The endings: which for how many minutes, length, words  | `ENDINGS` in `ending.js`                                                                    |
-| What he does in an ending                               | `SCRIPTS` in `moves.js`, then run `node tools/hands.js`, which writes `holds.js`            |
-| Fireworks, sky and disco lights                         | `SHOWS` in `sky.js`. They are timed to the music                                            |
-| Music and firework sounds                               | `tune.js`                                                                                   |
-| Name                                                    | the first lines of `index.html`, `manifest.webmanifest`, `README.md`                        |
-| Icon                                                    | `icon.png` and `icon-android.png` (smaller figure, as Android crops to a circle), 512 x 512 |
-| Picture on shared links                                 | `preview-2.jpg`, 1200 x 630, under a new name, and the `og:image` lines in `index.html`     |
+- `app/`: the app itself. `ending/`: the treat after the last stretch. `images/`: the icons and the QR code. `font/`: the font. `tools/`: checks to run by hand, not part of the page.
+- `index.html`, `sw.js` and `manifest.webmanifest` stay in the top folder: `sw.js` can only keep files beside or below it for offline, and home screens and saved copies count on these addresses. `preview-2.jpg` stays too, because links already shared use its address.
+
+| To change                                               | Edit                                                                                                      |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Stretches: which, order, wording, times, poses          | `app/stretches.js` (format at the top)                                                                    |
+| Drawing colors, body and clothes                        | `LOOK` at the top of `app/figure.js`, and the shapes in `NET` below                                       |
+| The QR code on the start card                           | `images/qr.svg`, made for the live address: make a new one if the app moves                               |
+| Page colors, type, layout                               | `app/style.css` (colors at the top)                                                                       |
+| Areas, the core and how a routine is picked             | `app/mix.js`                                                                                              |
+| Times on the start card                                 | `TIMES` in `app/app.js`                                                                                   |
+| End-of-hold chimes                                      | `CHIMES` in `app/chimes.js`                                                                               |
+| Timer, gaps between stretches, swipes, keys, chime menu | `app/app.js`                                                                                              |
+| The endings: which for how many minutes, length, words  | `ENDINGS` in `ending/ending.js`                                                                           |
+| What he does in an ending                               | `SCRIPTS` in `ending/moves.js`, then run `node tools/hands.js`, which writes `ending/holds.js`            |
+| Fireworks, sky and disco lights                         | `SHOWS` in `ending/sky.js`. They are timed to the music                                                   |
+| Music and firework sounds                               | `ending/tune.js`                                                                                          |
+| Name                                                    | the first lines of `index.html`, `manifest.webmanifest`, `README.md`                                      |
+| Icon                                                    | `images/icon.png` and `images/icon-android.png` (smaller figure, as Android crops to a circle), 512 x 512 |
+| Picture on shared links                                 | `preview-2.jpg`, 1200 x 630, under a new name, and the `og:image` lines in `index.html`                   |
 
 - To add a stretch, copy the entry closest to it in `stretches.js` and change it. The 3D figure is drawn from the pose, so every stretch keeps the same style.
 - The floor stretches come first (Legs, Hips, Back), then the standing ones (Standing, Arms, Neck), so people get up only once. Put a new stretch on its side of that line, next to one in the same position. Its `place` and `near` set how long people get to move into it: 4, 6 or 8 seconds, and 10 to get up from the floor (`MOVE` in `app.js`). It is better to be ready a second early than late.

@@ -620,7 +620,7 @@ const fetchEnding = () =>
     ["ending.css", ...EXTRA].map(
       (f) =>
         new Promise((onload, onerror) => {
-          const url = f + "?" + VERSION,
+          const url = "ending/" + f + "?" + VERSION,
             css = f.endsWith("css"),
             el = document.createElement(css ? "link" : "script");
           document.head.append(
