@@ -5,7 +5,7 @@
 //   await e.play()                             runs it over the whole screen; it settles when it is over or stopped
 //   e.stop()                                   a quick fade out
 //
-// It needs figure.js, stretches.js, sky.js, holds.js, moves.js and tune.js.
+// It needs figure.js, stretches.js, streak.js, stars.js, sky.js, holds.js, moves.js and tune.js.
 const ENDINGS = {
   // least: minutes really stretched. secs: how long it runs. night: when it gets dark. day: when it gets light again.
   // say: words under him, and when they come, if any. away: when the camera pulls back to show all of him, and when it returns. part: only so far.
@@ -28,9 +28,11 @@ const endingFor = (minutes) =>
 
 // box: the element that it covers, #app. first: a wave to lay over the beginning, like the last chime.
 // dark: called once, when nothing behind it shows any more: the time to change what it will fade back to.
+// stars: the new stars of the streak, which it ends on: [before, after, the number], or null.
 // play(url): plays a sound file and gives the audio element, or null when the sound is off. still: no movement at all.
-const ending = (name, { box, play = () => null, still = false, first, dark = () => {} }) => {
-  const E = ENDINGS[name],
+const ending = (name, { box, play = () => null, still = false, first, stars, dark = () => {} }) => {
+  const E = { ...ENDINGS[name] },
+    CODA = E.day[0], // when the stars begin: the ending used to fade out here
     { pose } = STRETCHES.find((s) => s.id === "look-up"),
     DANCE = 1,
     CLOSE = 470, // up close: how big he is, and how far above the bottom edge the middle of his picture is
@@ -40,8 +42,12 @@ const ending = (name, { box, play = () => null, still = false, first, dark = () 
     between = (a, z, t) => ease((t - a) / (z - a)),
     layer = document.createElement("div");
   layer.className = "ending";
-  layer.innerHTML = `<canvas class="sky"></canvas><canvas class="him"></canvas><i class="glow"></i><p class="say" aria-live="polite"></p>`;
-  const [backdrop, him, halo, say] = layer.children;
+  layer.innerHTML = `<canvas class="sky"></canvas><canvas class="stars"></canvas><canvas class="him"></canvas><i class="glow"></i><p class="say" aria-live="polite"></p>`;
+  const [backdrop, above, him, halo, say] = layer.children;
+  if (stars) {
+    E.secs += starTime(stars);
+    E.day = E.day.map((t) => t + starTime(stars));
+  }
   if (disco) say.append(...[...E.say[0]].map((c) => Object.assign(document.createElement("i"), { textContent: c })));
   else say.textContent = E.say?.[0] ?? "";
   say.classList.toggle("big", disco);
@@ -97,6 +103,8 @@ const ending = (name, { box, play = () => null, still = false, first, dark = () 
     far = { around: disco ? 80 : 20, above: disco ? 13 : 7, at: [0, (H * 0.29) / tall, 0], size: H / 2 / tall };
     backdrop.width = Math.round(W * sharp * 0.75); // the sky is soft, so it gets fewer
     backdrop.height = Math.round(H * sharp * 0.75);
+    above.width = Math.round(W * sharp);
+    above.height = Math.round(H * sharp);
     // On a taller screen the bursts come down a little, toward him.
     sky ??= skyOf(
       backdrop,
@@ -119,15 +127,17 @@ const ending = (name, { box, play = () => null, still = false, first, dark = () 
     });
   // Draw one moment. Everything depends on the time alone.
   const draw = (t) => {
-    const back = disco
-        ? between(0.5, 2.3, t)
+    const c = stars ? t - CODA : -1, // seconds into the stars
+      gone = between(0, 0.5, c),
+      back = disco
+        ? c < 0.6 && between(0.5, 2.3, t)
         : E.away
           ? (E.part || 1) * between(E.away[0], E.away[1], t) * (1 - between(E.away[2], E.away[3], t))
           : 0,
-      on = disco ? between(0.4, 2, t) : 0,
+      on = disco ? between(0.4, 2, t) * (1 - between(0, 1, c)) : 0,
       shot = shotAt(lerp(near, far, back)),
-      body = MOVES.at(name, disco ? t - DANCE : t),
-      ball = [W / 2 / s, (disco ? 98 : 0) - (1 - between(0.6, 2.6, t)) * 150, 36, t * 0.7];
+      body = c > (disco ? 0.6 : 0) ? MOVES.at("five", Math.min(6, c + 1)) : MOVES.at(name, disco ? t - DANCE : t), // he looks up at them
+      ball = [W / 2 / s, (disco ? 98 : 0) - (1 - between(0.6, 2.6, t) + between(0, 1, c)) * 150, 36, t * 0.7];
     if (!over) {
       layer.style.opacity = between(...E.night, t) * (1 - between(...E.day, t));
       night(t > E.night[0] && t < E.day[0]);
@@ -153,6 +163,7 @@ const ending = (name, { box, play = () => null, still = false, first, dark = () 
       halo.style.opacity = shine;
       halo.style.transform = `translate(${gx}px, ${gy}px) scale(${wide * s})`;
     }
+    if (c > 0) drawStars(above, stars, c, [W / s, H / s, sharp * s]);
     const lit = sky.lights(t);
     if (disco)
       for (let i = 0; i < 3; i++) {
@@ -195,7 +206,10 @@ const ending = (name, { box, play = () => null, still = false, first, dark = () 
       true,
     );
     // paintFigure draws on its own surface, laid over his.
-    stage.style.opacity = between(E.night[1] - 0.3, E.night[1] + 0.3, t) * (1 - between(E.day[0] - 0.5, E.day[0], t));
+    stage.style.opacity =
+      between(E.night[1] - 0.3, E.night[1] + 0.3, t) *
+      (1 - between(E.day[0] - 0.5, E.day[0], t)) *
+      (disco && c > 0 ? Math.abs(1 - 2 * between(0, 1.2, c)) : 1);
     // The words
     if (disco) {
       const b = beat;
@@ -208,7 +222,8 @@ const ending = (name, { box, play = () => null, still = false, first, dark = () 
         el.style.opacity = u > 0 ? 1 : 0;
         el.style.transform = `translateY(${-hop}px) scale(${u > 0 ? Math.max(0, grown) * big : 0})`;
       });
-    } else if (E.say) say.style.opacity = between(E.say[1], E.say[1] + 0.35, t);
+    } else if (E.say) say.style.opacity = between(E.say[1], E.say[1] + 0.35, t) * (1 - gone);
+    if (disco) say.style.opacity = 1 - gone;
   };
 
   const finish = () => {
@@ -231,7 +246,11 @@ const ending = (name, { box, play = () => null, still = false, first, dark = () 
     (ready ??= (async () => {
       MOVES.at(name, 0);
       if (still) return;
-      const x = await tuneOf(name, SHOWS[name], E.secs, RATE);
+      const x = await withBell(
+        await tuneOf(name, SHOWS[name], ENDINGS[name].secs, RATE),
+        stars && CODA + LANDS,
+        E.secs,
+      );
       // The first sound rings on while the ending's own comes in under it. One file for both, as a phone may not let a second one start without a tap.
       first?.forEach(
         (v, i) => (x[i] = Math.max(-1, Math.min(1, x[i] * ease(Math.min(1, Math.max(0, i / RATE - 0.2))) + v))),
@@ -254,7 +273,7 @@ const ending = (name, { box, play = () => null, still = false, first, dark = () 
       if (!sky) return layer.remove();
       const end = new Promise((r) => (done = r));
       if (still) {
-        draw(STILL[name]);
+        draw(stars ? E.day[0] - 0.6 : STILL[name]);
         say.style.opacity = 1;
         layer.style.opacity = 1;
         layer.animate({ opacity: [0, 1] }, 600).onfinish = covered;

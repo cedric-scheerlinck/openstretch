@@ -148,6 +148,7 @@ deck.addEventListener(
 const home = () => {
   running = false;
   spent = peeking = 0;
+  run = null;
   deal();
   build();
 };
@@ -520,6 +521,7 @@ document.addEventListener("visibilitychange", () => {
     last = 0;
     if (running) wakeSound();
     awake();
+    if (!loaded) draw(); // the star has faded meanwhile
   }
 });
 const put = (el, t) => {
@@ -538,6 +540,7 @@ const draw = () => {
     put($("sub"), `${n} stretch${n === 1 ? "" : "es"}, ${m} minute${m === 1 ? "" : "s"}`);
     put($("play"), "Start");
     $("left").style.transform = "scaleX(0)";
+    drawStar();
     return;
   }
   const fresh = !running && !over && k === 0 && left === x.secs,
@@ -605,7 +608,7 @@ const finish = () => {
   awake();
 };
 // The treat after the last stretch: a longer routine gets a better one. ending.js and its files come in as the last stretch begins, and it is made ready meanwhile.
-const EXTRA = ["sky.js", "holds.js", "moves.js", "tune.js", "ending.js"],
+const EXTRA = ["sky.js", "stars.js", "holds.js", "moves.js", "tune.js", "ending.js"],
   VERSION = document.currentScript.src.split("?")[1] || "";
 let spent = 0, // seconds the timer has run since the start card
   peeking = 0, // an ending is only being looked at, so nothing is remembered
@@ -626,15 +629,22 @@ const fetchEnding = () =>
         }),
     ),
   ));
+// The stars that this ending adds to the sky, one for each day that has none yet: [before, after, the streak]
+let newStars = () => {
+  const { stars, n } = withToday();
+  return peeking || stars === streak.shown ? null : [streak.shown, stars, n];
+};
 const endingOf = (secs) => {
   const name = endingFor(secs / 60),
-    key = [name, sound && chime, still()].join();
+    stars = newStars(),
+    key = [name, sound && chime, still(), stars].join();
   if (name && (made.key !== key || made.used)) {
     const e = ending(name, {
         box: $("app"),
         play: playFile,
         still: still(),
         dark: home,
+        stars,
         first: sound ? chimeWave(chime, RATE) : null,
       }),
       it = (made = { key, e, name });
@@ -676,6 +686,10 @@ const celebrate = async () => {
       since = performance.now();
       treat.on = true;
       it.used = true;
+      if (!peeking) {
+        streak.shown = streak.stars;
+        keepStreak();
+      }
       await it.e.play();
     }
   } catch {} // no connection and no saved copy: then there is none
@@ -708,6 +722,7 @@ for (const type of ["touchstart", "touchend", "pointerdown", "mousedown", "click
 const count = (dt) => {
   left -= dt;
   spent += dt;
+  if (!peeking) stretched(dt);
   if (left <= 0) {
     const end = loaded === S.length - 1 && k === steps.length - 1; // then the ending rings it
     if (sound && !end && ["hold", "move"].includes(steps[k].kind)) ring();
@@ -718,6 +733,8 @@ const count = (dt) => {
       if (!peeking) {
         done[S[loaded].id] = dayNow();
         keep("done", JSON.stringify(done));
+        if (loaded === S.length - 1) stretched(0, true);
+        keepStreak();
       }
       finish();
     }
@@ -739,6 +756,7 @@ const press = () => {
   draw();
 };
 $("play").onclick = press;
+setInterval(() => loaded || drawStar(), 6e4); // it fades while the start card is open, too
 const pause = () => {
   running = false;
   awake();

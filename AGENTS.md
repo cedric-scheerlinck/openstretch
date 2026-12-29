@@ -17,6 +17,8 @@ A static web app: no server, no build step, no dependencies. Keep it that way, a
 | Timer, gaps between stretches, swipes, keys, chime menu | `app/app.js`                                                                                              |
 | The endings: which for how many minutes, length, words  | `ENDINGS` in `ending/ending.js`                                                                           |
 | What he does in an ending                               | `SCRIPTS` in `ending/moves.js`, then run `node tools/hands.js`, which writes `ending/holds.js`            |
+| The streak: its rule, colors and star on the start card | `app/streak.js` |
+| The stars it adds at the end of an ending               | `ending/stars.js`                                                                                         |
 | Fireworks, sky and disco lights                         | `SHOWS` in `ending/sky.js`. They are timed to the music                                                   |
 | Music and firework sounds                               | `ending/tune.js`                                                                                          |
 | Name                                                    | the first lines of `index.html`, `manifest.webmanifest`, `README.md`                                      |
