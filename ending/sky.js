@@ -177,7 +177,7 @@ void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0,1);}`;
   KINDS.dud = KINDS.sad; // the one that never goes off
 
   // The numbers of every spark: 18 each, as the shader reads them.
-  const sparksOf = (shells, middle, spread, floor = 800) => {
+  const sparksOf = (shells, middle, spread, floor) => {
     let seed = 7;
     const rnd = (a = 1, b = 0) => {
       seed = (seed + 0x6d2b79f5) | 0;
@@ -281,7 +281,7 @@ void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0,1);}`;
 
   const skyOf = (canvas, shells, [w, h, middle = 196.5]) => {
     const spread = Math.min(1.9, Math.max(1, w / 440)),
-      sparks = sparksOf(shells, middle, spread),
+      sparks = sparksOf(shells, middle, spread, Math.max(800, h + 12)), // the rockets start below the edge
       count = sparks.length / 18,
       gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
     if (!gl) return null;

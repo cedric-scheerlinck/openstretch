@@ -2,8 +2,8 @@
 //
 //   const name = endingFor(minutes)            which one, or null
 //   const e = ending(name, { ... })            get it ready, a while before it is needed
-//   await e.play()                             runs it; it settles when it is over or stopped
-//   e.stop()                                   fade out early
+//   await e.play()                             runs it over the whole screen; it settles when it is over or stopped
+//   e.stop()                                   a quick fade out
 //
 // It needs figure.js, stretches.js, sky.js, holds.js, moves.js and tune.js.
 const ENDINGS = {
@@ -26,33 +26,38 @@ const ENDINGS = {
 const endingFor = (minutes) =>
   minutes < 1 ? null : (Object.keys(ENDINGS).findLast((k) => minutes >= ENDINGS[k].least) ?? "five");
 
-// box: the element that holds it, #app; ending.css says which part it covers. from: the figure element on screen.
-// He stands there as in Look up, so after that stretch the night falls on the very same picture.
-// first: a wave to lay over the beginning, like the last chime. dark: called once, when nothing behind it shows any more.
-// same: whether that was the last one. If not, he is gone while it gets dark or light, so there are never two of him.
+// box: the element that it covers, #app. first: a wave to lay over the beginning, like the last chime.
+// dark: called once, when nothing behind it shows any more: the time to change what it will fade back to.
 // play(url): plays a sound file and gives the audio element, or null when the sound is off. still: no movement at all.
-const ending = (name, { box, from, play = () => null, still = false, same = true, first, dark }) => {
+const ending = (name, { box, play = () => null, still = false, first, dark = () => {} }) => {
   const E = ENDINGS[name],
     { pose } = STRETCHES.find((s) => s.id === "look-up"),
     DANCE = 1,
+    CLOSE = 470, // up close: how big he is, and how far above the bottom edge the middle of his picture is
+    LOW = 215,
+    shade = Object.assign(document.createElement("meta"), { name: "theme-color", content: "#080c20" }),
     disco = !!E.disco,
     between = (a, z, t) => ease((t - a) / (z - a)),
     layer = document.createElement("div");
   layer.className = "ending";
   layer.innerHTML = `<canvas class="sky"></canvas><canvas class="him"></canvas><i class="glow"></i><p class="say" aria-live="polite"></p>`;
   const [backdrop, him, halo, say] = layer.children;
+  if (disco) say.append(...[...E.say[0]].map((c) => Object.assign(document.createElement("i"), { textContent: c })));
+  else say.textContent = E.say?.[0] ?? "";
+  say.classList.toggle("big", disco);
   let W,
     H,
     s,
     sky,
     near,
     far,
-    fade,
     over = false,
+    hidden = false,
     started,
     done,
     frame,
-    sharp = 2,
+    sharp = 2, // dots to a point
+    slowest = 1,
     times = [];
 
   const shotAt = ({ around, above, at, size }) => {
@@ -62,33 +67,42 @@ const ending = (name, { box, from, play = () => null, still = false, same = true
       r = unit(cross([0, 1, 0], back));
     return { at, size, back, r, u: cross(back, r), mat: disco ? [0, 0, 1, 1] : [0, 0, 0.48, 0.36] };
   };
-  // Measure the page and set the stage. The camera starts from the very picture that is on screen.
+  // Nothing behind it shows. Once only.
+  const covered = () => {
+    if (!hidden) dark();
+    hidden = true;
+  };
+  // What the phone shows around the page goes dark and light with it.
+  const night = (on) => {
+    if (on === shade.isConnected) return;
+    document.documentElement.classList.toggle("night", on);
+    if (on) document.head.prepend(shade);
+    else shade.remove();
+  };
+  // Measure the screen and set the stage: up close he stands at the bottom, with the sky above him.
   const setUp = () => {
-    const b = layer.getBoundingClientRect(),
-      f = from.getBoundingClientRect();
+    const b = layer.getBoundingClientRect();
     W = b.width;
     H = b.height;
     s = Math.min(W / 393, H / 720);
-    const S = viewOf(pose, f.width / f.height),
-      metre = f.height / 2 / S.size, // points
-      dx = f.left + f.width / 2 - b.left - W / 2,
-      dy = f.top + f.height / 2 - b.top - H / 2;
+    const S = viewOf(pose, 1),
+      close = CLOSE * s; // points to a metre
     near = {
       around: pose.view[0],
       above: pose.view[1],
-      at: add(add(S.at, S.r, -dx / metre), S.u, dy / metre),
-      size: H / 2 / metre,
+      at: add(S.at, S.u, (H / 2 - LOW * s) / close),
+      size: H / 2 / close,
     };
     const tall = Math.min((disco ? 200 : 190) * s, H * 0.29); // points to a metre, from further away
     far = { around: disco ? 80 : 20, above: disco ? 13 : 7, at: [0, (H * 0.29) / tall, 0], size: H / 2 / tall };
-    fade = [H - (f.bottom - b.top), Math.min(130, f.height * 0.27)];
-    backdrop.width = Math.round(W * sharp);
-    backdrop.height = Math.round(H * sharp);
-    sky ??= skyOf(backdrop, SHOWS[name], [W / s, H / s, (W / 2 + (disco ? 0 : dx / 2)) / s]);
-    say.textContent = "";
-    if (disco) say.append(...[...E.say[0]].map((c) => Object.assign(document.createElement("i"), { textContent: c })));
-    else say.textContent = E.say?.[0] ?? "";
-    say.classList.toggle("big", disco);
+    backdrop.width = Math.round(W * sharp * 0.75); // the sky is soft, so it gets fewer
+    backdrop.height = Math.round(H * sharp * 0.75);
+    // On a taller screen the bursts come down a little, toward him.
+    sky ??= skyOf(
+      backdrop,
+      SHOWS[name].map(([t, x, y, ...z]) => [t, x, y + (disco ? 0 : Math.max(0, H / s - 720) * 0.35), ...z]),
+      [W / s, H / s, W / 2 / s],
+    );
   };
 
   const COLORS = [
@@ -114,9 +128,11 @@ const ending = (name, { box, from, play = () => null, still = false, same = true
       shot = shotAt(lerp(near, far, back)),
       body = MOVES.at(name, disco ? t - DANCE : t),
       ball = [W / 2 / s, (disco ? 98 : 0) - (1 - between(0.6, 2.6, t)) * 150, 36, t * 0.7];
-    layer.style.opacity = between(...E.night, t) * (1 - between(...E.day, t));
-    if (dark && t >= E.night[1]) dark = dark();
-    if (!over) box.classList.toggle("night", t > E.night[0] && t < E.day[0]);
+    if (!over) {
+      layer.style.opacity = between(...E.night, t) * (1 - between(...E.day, t));
+      night(t > E.night[0] && t < E.day[0]);
+    }
+    if (t >= E.night[1] && !still) covered();
     // Lamps on him: the brightest bursts, from where they are in the sky, or the disco's.
     const lampD = [],
       lampC = [],
@@ -133,6 +149,7 @@ const ending = (name, { box, from, play = () => null, still = false, same = true
       wide = 1 + 0.5 * between(55.8, 58, beat); // let go as he lands
     sky.draw(t, on, ball, [gx / s, gy / s, 300 * wide, shine > 0.004 ? shine * 0.85 : 0]);
     if (disco) {
+      halo.hidden = !shine; // blending costs, also when nothing shows
       halo.style.opacity = shine;
       halo.style.transform = `translate(${gx}px, ${gy}px) scale(${wide * s})`;
     }
@@ -151,12 +168,11 @@ const ending = (name, { box, from, play = () => null, still = false, same = true
       lampC.push(
         mul(
           c.map((v) => v ** 2.2),
-          (1.5 * strength) / (1 + (away / 190) ** 2),
+          (1.5 * strength) / (1 + (away / 260) ** 2),
         ),
       );
     }
     while (lampD.length < 4) (lampD.push([0, 1, 0]), lampC.push([0, 0, 0]));
-    const full = E.part ? 0 : Math.min(1, back * 1.6); // from afar all of him shows, so nothing fades at the bottom
     him.key = "";
     paintFigure(
       him,
@@ -165,7 +181,7 @@ const ending = (name, { box, from, play = () => null, still = false, same = true
         shot,
         body,
         night: {
-          night: [1, on, (fade[0] - full * (H - fade[0])) * sharp, fade[1] * sharp],
+          night: [1, on, -9, 1],
           dim: mix(mix([0.1, 0.125, 0.33], [0.3, 0.22, 0.38], on), [1.45, 1.25, 0.95], shine),
           lampD,
           lampC,
@@ -179,9 +195,7 @@ const ending = (name, { box, from, play = () => null, still = false, same = true
       true,
     );
     // paintFigure draws on its own surface, laid over his.
-    stage.style.opacity =
-      (same ? 1 : between(E.night[1] - 0.3, E.night[1] + 0.3, t)) *
-      (same && !disco ? 1 : 1 - between(E.day[0] - 0.5, E.day[0], t));
+    stage.style.opacity = between(E.night[1] - 0.3, E.night[1] + 0.3, t) * (1 - between(E.day[0] - 0.5, E.day[0], t));
     // The words
     if (disco) {
       const b = beat;
@@ -199,12 +213,13 @@ const ending = (name, { box, from, play = () => null, still = false, same = true
 
   const finish = () => {
     if (done) {
+      covered();
       cancelAnimationFrame(frame);
       layer.remove();
       stage.style.opacity = "";
       sky.end();
       URL.revokeObjectURL(sound);
-      box.classList.remove("night");
+      night(false);
       done();
       done = null;
     }
@@ -242,7 +257,7 @@ const ending = (name, { box, from, play = () => null, still = false, same = true
         draw(STILL[name]);
         say.style.opacity = 1;
         layer.style.opacity = 1;
-        layer.animate({ opacity: [0, 1] }, 600);
+        layer.animate({ opacity: [0, 1] }, 600).onfinish = covered;
         started = setTimeout(this.stop, 7000);
         return end;
       }
@@ -271,17 +286,20 @@ const ending = (name, { box, from, play = () => null, still = false, same = true
           }
           heard = audio.currentTime;
         }
-        if (t >= E.secs || layer.clientWidth !== Math.round(W)) return finish(); // it was made for this screen, so turning the phone ends it
-        draw(t);
-        // A phone that can't keep up gets fewer dots.
+        if (t >= E.secs || layer.clientWidth !== Math.round(W)) return this.stop(); // it was made for this screen, so turning the phone ends it
+        // A phone that can't even make 27 pictures a second gets fewer dots, as long as that helps. One that saves power is held at 30, and keeps them all.
+        // This comes before the drawing, as a new size empties the picture.
         times.push(dt);
         if (times.length === 30) {
-          if (times.reduce((a, b) => a + b) / 30 > 0.024 && sharp > 1.1) {
+          const mean = times.reduce((a, b) => a + b) / 30;
+          if (mean > 0.037 && sharp > 1.1 && mean < slowest * 0.9) {
+            slowest = mean;
             sharp = Math.max(1, sharp - 0.4);
             setUp();
           }
           times = [];
         }
+        draw(t);
         frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
@@ -292,17 +310,25 @@ const ending = (name, { box, from, play = () => null, still = false, same = true
       if (!done || over) return;
       over = true;
       clearTimeout(started);
-      box.classList.remove("night");
       const a = layer.audio,
         quiet = a && setInterval(() => (a.volume = Math.max(0, a.volume - 0.12)), 40); // an iPhone ignores this, and just stops
-      layer.animate({ opacity: [layer.style.opacity, 0] }, { duration: 420, fill: "forwards" }).onfinish = () => {
-        if (a) {
-          clearInterval(quiet);
-          a.pause();
-          a.volume = 1;
-        }
-        finish();
+      const fade = (to, duration, next) => {
+        layer.animate({ opacity: [layer.style.opacity, to] }, { duration, fill: "forwards" }).onfinish = next;
+        layer.style.opacity = to;
       };
+      const out = () => {
+        covered();
+        night(false);
+        fade(0, 420, () => {
+          if (a) {
+            clearInterval(quiet);
+            a.pause();
+            a.volume = 1;
+          }
+          finish();
+        });
+      };
+      hidden ? out() : fade(1, 160, out); // what is behind it changes only once it is dark
     },
   };
 };

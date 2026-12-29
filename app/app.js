@@ -427,7 +427,6 @@ const still = () => calm.matches || paintFigure.slow; // drawings hold still, fo
 // What the person on screen does now is what you should be doing: move in once and stay there for a hold, and go in and out the rest of the time.
 const moment = () => {
   if (still()) return { t: 1, arrow: 1 };
-  if (over && after) return { t: 0, arrow: 0 };
   if (own && cur !== loaded) return seen?.[1] || loopAt(0); // on the way out
   const x = steps[k];
   return cur && cur === loaded && x.kind === "hold" ? enter(x.secs - left) : loopAt(clock);
@@ -497,7 +496,7 @@ const wakeSound = () => {
 let lock = null,
   asking = false;
 const awake = async () => {
-  const want = (running || treat) && document.visibilityState === "visible";
+  const want = (running || treat || showing()) && document.visibilityState === "visible";
   if (!want) {
     lock?.release().catch(() => {});
     lock = null;
@@ -513,10 +512,10 @@ const awake = async () => {
     });
   } catch {}
   asking = false;
-  if (!running && !treat) awake();
+  if (!running && !treat && !showing()) awake();
 };
 document.addEventListener("visibilitychange", () => {
-  if (treat?.on) player.pause();
+  if (showing()) player.pause();
   if (document.visibilityState === "visible") {
     last = 0;
     if (running) wakeSound();
@@ -527,6 +526,7 @@ const put = (el, t) => {
   if (el.textContent !== t) el.textContent = t;
 };
 const draw = () => {
+  if (treat?.on) return; // the bar fades out just as it is
   const x = steps[k],
     s = S[loaded];
   if (!x) {
@@ -566,9 +566,7 @@ const draw = () => {
   put(
     $("sub"),
     over
-      ? treat
-        ? ""
-        : tap() + " for the next ones"
+      ? tap() + " for the next ones"
       : !running && !fresh
         ? tap() + " to resume"
         : lead || fresh
@@ -580,12 +578,12 @@ const draw = () => {
   $("left").style.transform =
     `scaleX(${!over && !fresh && (x.kind === "hold" || x.kind === "move") ? 1 - left / x.secs : 0})`;
   put($("play"), running ? "Pause timer" : fresh ? "Start timer" : over ? "Start again" : "Resume timer");
-  if (!(over && treat)) swap(loaded, over ? 0 : (x.side || 0) + (x.r > 1 ? 2 : 0));
+  swap(loaded, over ? 0 : (x.side || 0) + (x.r > 1 ? 2 : 0));
 };
 // Set the timer to the start of stretch i. It keeps running when the timer itself moved on. Moving by hand, from the start card too, stops it until the next tap.
 function load(i, auto) {
   if (!auto && loaded >= 0) running = false;
-  leave();
+  treat = null;
   steps = stepsOf(i, loaded);
   loaded = i;
   over = false;
@@ -611,8 +609,7 @@ const EXTRA = ["sky.js", "holds.js", "moves.js", "tune.js", "ending.js"],
   VERSION = document.currentScript.src.split("?")[1] || "";
 let spent = 0, // seconds the timer has run since the start card
   peeking = 0, // an ending is only being looked at, so nothing is remembered
-  after = false, // an ending has played, so he stands at ease
-  treat = null, // from the end of the last stretch until the ending is over. on: it is playing
+  treat = null, // from the end of the last stretch until the start card is back. on: the ending has begun
   made = {},
   extras;
 const fetchEnding = () =>
@@ -631,24 +628,16 @@ const fetchEnding = () =>
   ));
 const endingOf = (secs) => {
   const name = endingFor(secs / 60),
-    from = pics[loaded].parentNode,
     key = [name, sound && chime, still()].join();
-  if (name && (made.key !== key || made.from !== from || made.used)) {
+  if (name && (made.key !== key || made.used)) {
     const e = ending(name, {
         box: $("app"),
-        from,
         play: playFile,
         still: still(),
-        same: false,
+        dark: home,
         first: sound ? chimeWave(chime, RATE) : null,
-        dark: () => {
-          if (still()) return;
-          after = true; // from here on he stands at ease behind it
-          swap(loaded, 0, true);
-          paint(loaded, { t: 0, arrow: 0 }, false);
-        },
       }),
-      it = (made = { key, from, e, name });
+      it = (made = { key, e, name });
     e.prepare().then(() => (it.ready = true));
   }
   return name && made;
@@ -669,10 +658,9 @@ const playFile = async (url) => {
   await Promise.race([player.play().catch(() => {}), new Promise((ok) => setTimeout(ok, 500))]);
   return player;
 };
-// It starts as the last hold ends. Its sound file begins with the chime. If it isn't ready by then, the chime rings by itself first.
+// It starts as the last hold ends, and leads back to the start card. Its sound file begins with the chime. If it isn't ready by then, the chime rings by itself first.
 const celebrate = async () => {
   const mine = (treat = {});
-  after = false;
   try {
     let it = typeof endingFor === "function" && endingOf(spent);
     if (!it?.ready) {
@@ -685,35 +673,38 @@ const celebrate = async () => {
     if (treat !== mine) return;
     if (it) {
       if (seen) paint(loaded, seen[1], false); // he stays as he is while it gets dark
-      treat.on = it.e;
+      since = performance.now();
+      treat.on = true;
       it.used = true;
       await it.e.play();
     }
   } catch {} // no connection and no saved copy: then there is none
-  if (treat !== mine) return;
-  treat = null;
-  player.muted = false;
+  if (treat === mine) treat = null;
   clock = 0;
   awake();
   draw();
 };
-// Moving on ends it early. It fades by itself.
-const leave = () => {
-  treat?.on?.stop();
-  treat = null;
-  player.muted = false;
-};
-// While it plays, a tap anywhere but on the sound button only ends it.
-$("app").addEventListener(
-  "click",
-  (e) => {
-    if (!made.e?.playing || e.target.closest("#mute")) return;
-    e.stopPropagation();
-    e.preventDefault();
-    made.e.stop();
-  },
-  true,
-);
+// Like a cutscene: any tap, swipe, scroll or key ends it, and does nothing else. In the first half second nothing does, as people tap when the last hold ends.
+const showing = () => !!made.e?.playing;
+let since = 0, // when it began
+  held = 0, // when the last touch or key that was meant for it came
+  shut = "";
+for (const type of ["touchstart", "touchend", "pointerdown", "mousedown", "click", "wheel", "keydown"])
+  addEventListener(
+    type,
+    (e) => {
+      if (type === "keydown" && (e.metaKey || e.ctrlKey || e.altKey || /Volume/.test(e.key))) return;
+      // A long swipe on a trackpad, or a key held down, can outlast it.
+      const rest = shut === type && (type === "wheel" ? e.timeStamp - held < 250 : e.repeat);
+      if (!showing() && !rest) return (shut = "");
+      shut = type;
+      held = e.timeStamp;
+      e.stopImmediatePropagation();
+      if (e.cancelable) e.preventDefault();
+      if (showing() && performance.now() - since > 500) made.e.stop();
+    },
+    { capture: true, passive: false },
+  );
 const count = (dt) => {
   left -= dt;
   spent += dt;
@@ -734,7 +725,6 @@ const count = (dt) => {
   draw();
 };
 const press = () => {
-  if (made.e?.playing) return made.e.stop();
   wakeSound();
   land();
   if (over) return home();
@@ -778,7 +768,6 @@ const setSound = (on) => {
   sound = on;
   keep("sound", on ? "on" : "off");
   $("mute").setAttribute("aria-pressed", on);
-  if (treat?.on) player.muted = !on;
   prime();
 };
 $("mute").onclick = () => {
@@ -864,7 +853,7 @@ const tick = (now) => {
   last = now;
   // The timer waits while a person is moving the page, and does not move on while a finger is down or the page is still moving.
   if (running && (own || !between()) && (left > dt || k < steps.length - 1 || !(touching || drag || own))) count(dt);
-  if (made.e?.playing) return requestAnimationFrame(tick); // the ending draws the figure now
+  if (showing()) return requestAnimationFrame(tick); // the ending draws the figure now
   for (const [i, f] of due) {
     paint(i, f, false);
     break;

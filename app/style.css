@@ -53,6 +53,8 @@ body {
   display: grid;
   grid-template: auto minmax(0, 1fr) auto/minmax(0, 1fr);
   height: 100dvh;
+  /* Clear of the notch and the home bar. Only an ending goes under them. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--bg);
   overflow: hidden;
   cursor: pointer;
