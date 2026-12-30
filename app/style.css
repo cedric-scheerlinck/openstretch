@@ -719,7 +719,10 @@ body:has(#menu[open]) #choose {
   margin: -8px 4px -8px -12px;
 }
 #streak path {
-  fill: color-mix(in oklab, #f0ba54 var(--fresh), #c6cce0);
+  fill: #c6cce0;
+}
+#streak.done path {
+  fill: #f0ba54;
 }
 #streak text {
   fill: #131a3a;

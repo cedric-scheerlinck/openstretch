@@ -521,7 +521,7 @@ document.addEventListener("visibilitychange", () => {
     last = 0;
     if (running) wakeSound();
     awake();
-    if (!loaded) draw(); // the star has faded meanwhile
+    if (!loaded) draw(); // a new day may have begun
   }
 });
 const put = (el, t) => {
@@ -756,7 +756,7 @@ const press = () => {
   draw();
 };
 $("play").onclick = press;
-setInterval(() => loaded || drawStar(), 6e4); // it fades while the start card is open, too
+setInterval(() => loaded || drawStar(), 6e4); // a new day can begin while the start card is open, too
 const pause = () => {
   running = false;
   awake();
