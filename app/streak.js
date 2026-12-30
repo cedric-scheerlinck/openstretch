@@ -4,31 +4,37 @@ const DAY = {
   secs: 4.5 * 60, // a routine this long counts; like the endings, nine tenths of five minutes is enough
   short: 60, // so does a whole one that is shorter, from this long
   pause: 2 * 36e5, // after a longer pause it is a new routine
-  starts: 4 * 36e5, // before this, it still belongs to the evening before
+  starts: 4, // the hour. Before it, it still belongs to the evening before
 };
-// n: the number in the star. star: when the last star came.
+// n: the number in the star. star: when the last star came. until: when the day after that ends, by the clock where it came.
 // stars: all of them ever, which a missed day doesn't take away. shown: how many of them have been in an ending.
-let streak = { n: 0, star: 0, stars: 0, shown: 0 },
+let streak = { n: 0, star: 0, until: 0, stars: 0, shown: 0 },
   run = null; // this routine: when it began, when its timer last ran, for how many seconds, and whether it has given its star
 try {
   const saved = JSON.parse(localStorage.streak);
   for (const k in streak) if (Number.isSafeInteger(saved[k]) && saved[k] >= 0) streak[k] = saved[k]; // anything else would break the star
 } catch {}
 const keepStreak = () => keep("streak", JSON.stringify(streak));
-const dayOf = (time) => Math.floor((time - new Date(time).getTimezoneOffset() * 6e4 - DAY.starts) / 864e5);
-// How many days the last star is ago: 0 when today is done, 1 while it still can be, and from 2 the streak is lost.
+const dayOf = (time) => Math.floor((time - new Date(time).getTimezoneOffset() * 6e4 - DAY.starts * 36e5) / 864e5);
+// How many days the last star is ago: 0 when today is done.
 const daysAgo = (time = Date.now()) => {
-  streak.star = Math.min(streak.star, Date.now()); // the clock was ahead and has been put right
+  const now = Date.now();
+  if (streak.star > now) Object.assign(streak, { star: now, until: 0 }); // the clock was ahead and has been put right
   return dayOf(time) - dayOf(streak.star);
+};
+// The streak lasts through the day after its last star. After a flight, that is the later one of there and here.
+const goesOn = (time = Date.now()) => daysAgo(time) < 2 || time < streak.until;
+const dayAfterEnds = (time) => {
+  const d = new Date(time);
+  return d.setHours((d.getHours() < DAY.starts ? 24 : 48) + DAY.starts, 0, 0, 0);
 };
 // The streak with this routine in it. It counts for the day it began in, or if that one is done, for the day it is now.
 const withToday = () => {
   const now = Date.now(),
     began = run?.began ?? now,
-    star = daysAgo(began) > 0 ? began : now,
-    ago = daysAgo(star);
-  if (run?.starred || ago < 1) return streak;
-  return { ...streak, n: ago === 1 ? streak.n + 1 : 1, star, stars: streak.stars + 1 };
+    star = daysAgo(began) > 0 ? began : now;
+  if (run?.starred || daysAgo(star) < 1) return streak;
+  return { ...streak, n: goesOn(star) ? streak.n + 1 : 1, star, until: dayAfterEnds(star), stars: streak.stars + 1 };
 };
 // The timer ran for so many seconds. end: that was the end of the routine.
 const stretched = (secs, end) => {
@@ -48,10 +54,9 @@ const STAR = {
   size: [46, 42, 33, 26],
 };
 const drawStar = () => {
-  const ago = daysAgo(),
-    n = ago < 2 ? streak.n : 0,
+  const n = goesOn() ? streak.n : 0,
     el = $("streak");
-  el.classList.toggle("done", n > 0 && ago < 1);
+  el.classList.toggle("done", n > 0 && daysAgo() < 1);
   el.setAttribute("aria-label", `${n} day${n === 1 ? "" : "s"} in a row`);
   el.innerHTML = `<path d="${STAR.path}"/><text x="${STAR.at[0]}" y="${STAR.at[1]}" font-size="${STAR.size[Math.min(4, String(n).length) - 1]}" dy=".355em">${n}</text>`;
 };
