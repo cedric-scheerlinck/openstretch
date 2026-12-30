@@ -15,41 +15,33 @@ side-childs-pose Back, crossed-leg-lean Hips/Back, kneeling-toes Legs, standing-
   .map(([id, ...areas]) => [id, areas]);
 const AREA = Object.fromEntries(TURNS),
   AREAS = ["Legs", "Hips", "Back", "Arms", "Neck"];
-// The core: about 5 minutes that is in every routine, so people can learn it by heart. If one is hidden, another of its area takes its place.
-const CORE = {
-  Floor: ["kneeling-hip-flexor", "downward-dog", "butterfly", "lying-figure-four", "childs-pose", "cat-cow"],
-  Standing: [
-    "standing-quad",
-    "deep-squat",
-    "heel-out-hamstring",
-    "upper-back-round",
-    "doorway-chest",
-    "side-neck-tilt",
-  ],
-  Both: ["kneeling-hip-flexor", "lying-hamstring", "childs-pose", "cat-cow", "doorway-chest", "side-neck-tilt"],
-};
 // How long these take in a row, in seconds, with the time to get into each one.
 const lengthOf = (list) =>
   list.reduce(
     (sum, s, i) => sum + (i ? moveSecs(list[i - 1], s) : MOVE.up) + s.plan.reduce((n, p) => n + p.secs, 0),
     0,
   );
-// The core, then each of the stretches gone longest without, by day, that still fits. They play in the usual order.
-// all: the ones that may be picked. ids: their core. minutes: 0 for no limit. done: the day each stretch was last finished.
-const mixOf = (all, ids, minutes, done) => {
+// Oldest first, meaning gone longest without, by day: first one for every area, then whatever still fits. They play in the usual order.
+// So the oldest one of all is always in, and nothing is left out for long. On a first day they are all as old, and TURNS decides.
+// all: the ones that may be picked. areas: the ones to cover. minutes: 0 for no limit. done: the day each stretch was last finished.
+const mixOf = (all, areas, minutes, done) => {
   if (!minutes) return all;
-  const list = TURNS.map(([id]) => all.find((s) => s.id === id)).filter(Boolean),
-    core = [];
-  for (const id of ids) {
-    const spare = (s) => AREA[s.id][0] === AREA[id][0] && !ids.includes(s.id) && !core.includes(s),
-      s = list.find((s) => s.id === id) || list.find(spare);
-    if (s) core.push(s);
+  const list = TURNS.map(([id]) => all.find((s) => s.id === id))
+      .filter(Boolean)
+      .sort((a, b) => (done[a.id] || 0) - (done[b.id] || 0)),
+    secs = (s) => lengthOf([s]),
+    // The shortest one of each area holds its place until its turn comes, so a long stretch can't push an area out.
+    short = (a) => list.filter((s) => AREA[s.id].includes(a)).reduce((x, s) => (secs(s) < secs(x) ? s : x)),
+    fits = (mix) => lengthOf(all.filter((s) => mix.includes(s))) < (minutes + 0.5) * 60; // so it still rounds to these minutes
+  let mix = [],
+    open = areas;
+  for (const s of list) {
+    const rest = open.filter((a) => !AREA[s.id].includes(a));
+    if (rest.length < open.length && fits([...mix, s, ...rest.map(short)])) {
+      mix.push(s);
+      open = rest;
+    }
   }
-  const rest = list.filter((s) => !core.includes(s)).sort((a, b) => (done[a.id] || 0) - (done[b.id] || 0));
-  let mix = [];
-  for (const s of [...core, ...rest]) {
-    const more = all.filter((x) => x === s || mix.includes(x));
-    if (core.includes(s) || lengthOf(more) <= minutes * 60) mix = more;
-  }
-  return mix;
+  for (const s of list) if (!mix.includes(s) && fits([...mix, s])) mix.push(s);
+  return all.filter((s) => mix.includes(s));
 };

@@ -27,7 +27,7 @@ const planOf = (s) => {
 };
 const ALL = STRETCHES.map((s) => ({ ...s, plan: planOf(s) }));
 const TIMES = [5, 10, 15, 20, 30, 0], // minutes; 0 is all of it
-  PLACES = Object.keys(CORE);
+  PLACES = ["Floor", "Standing", "Both"];
 const $ = (i) => document.getElementById(i),
   deck = $("deck"),
   calm = matchMedia("(prefers-reduced-motion:reduce)");
@@ -67,7 +67,7 @@ const deal = () => {
   const inFocus = (id) => !picks.focus.length || AREA[id].some((a) => picks.focus.includes(a));
   today = mixOf(
     shown.filter((s) => inFocus(s.id)),
-    CORE[picks.place].filter(inFocus),
+    picks.focus.length ? picks.focus : open,
     picks.minutes,
     done,
   );

@@ -12,7 +12,8 @@ const DAY = {
 let streak = { n: 0, at: 0, star: 0, stars: 0, shown: 0 },
   run = null; // this routine: when it began, when its timer last ran, for how many seconds, and whether it has given its star
 try {
-  streak = { ...streak, ...JSON.parse(localStorage.streak) };
+  const saved = JSON.parse(localStorage.streak);
+  for (const k in streak) if (Number.isSafeInteger(saved[k]) && saved[k] >= 0) streak[k] = saved[k]; // anything else would break the star
 } catch {}
 const keepStreak = () => keep("streak", JSON.stringify(streak));
 const dayOf = (time) => Math.floor((time - new Date(time).getTimezoneOffset() * 6e4 - DAY.ends) / 864e5);
