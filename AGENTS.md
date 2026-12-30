@@ -21,6 +21,7 @@ A static web app: no server, no build step, no dependencies. Keep it that way, a
 | The stars it adds at the end of an ending               | `ending/stars.js`                                                                                         |
 | Fireworks, sky and disco lights                         | `SHOWS` in `ending/sky.js`. They are timed to the music                                                   |
 | Music and firework sounds                               | `ending/tune.js`                                                                                          |
+| The visit count: what it sends, and when                | the end of `app/app.js`. An empty `COUNTER` turns it off                                                  |
 | Name                                                    | the first lines of `index.html`, `manifest.webmanifest`, `README.md`                                      |
 | Icon                                                    | `images/icon.png` and `images/icon-android.png` (smaller figure, as Android crops to a circle), 512 x 512 |
 | Picture on shared links                                 | `preview-2.jpg`, 1200 x 630, under a new name, and the `og:image` lines in `index.html`                   |
