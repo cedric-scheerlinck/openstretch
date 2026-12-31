@@ -19,6 +19,8 @@ Pick how long and which areas, swipe up, and tap to start. The timer runs throug
 
 It is plain HTML, CSS and JavaScript: no server, no build step, no dependencies. Open `index.html` and it runs.
 
+App code lives in `app/`, ending animations in `ending/`, and icons and the QR code in `images/`. The existing `preview-2.jpg` stays at the repository root because already-shared links use that URL. New image assets belong in `images/`; keep existing public image URLs working.
+
 ## License
 
 [MIT](LICENSE), so do what you like with it. The font is [Outfit](https://github.com/Outfitio/Outfit-Fonts), under the [Open Font License](font/OFL.txt).
