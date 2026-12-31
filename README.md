@@ -6,8 +6,6 @@ Guided stretching, hands-free. No ads, no sign-up, works offline.
 
 Pick how long and which areas, swipe up, and tap to start. The timer runs through the stretches and moves on by itself, and next time you get the ones you have gone longest without. Swipe up again to skip or sideways to change section, then tap to go on from there.
 
-The web page and the app on your home screen count visits with [GoatCounter](https://www.goatcounter.com): the country, the browser and system, and the page that led you here, but not who you are. Offline, nothing is counted.
-
 ## Put it on your phone
 
 - **iPhone:** open the link in Safari, tap Share, then **Add to Home Screen**.
