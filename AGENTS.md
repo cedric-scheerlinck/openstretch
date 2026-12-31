@@ -3,7 +3,7 @@
 A static web app: no server, no build step, no dependencies. Keep it that way, and keep it small.
 
 - `app/`: the app itself. `ending/`: the treat after the last stretch. `images/`: the icons and the QR code. `font/`: the font. `tools/`: checks to run by hand, not part of the page.
-- `index.html`, `sw.js` and `manifest.webmanifest` stay in the top folder: `sw.js` can only keep files beside or below it for offline, and home screens and saved copies count on these addresses. `preview-2.jpg` stays too, because links already shared use its address.
+- `index.html`, `sw.js` and `manifest.webmanifest` stay in the top folder: `sw.js` can only keep files beside or below it for offline, and home screens and saved copies count on these addresses. `preview-3.jpg` stays too, and so does the older `preview-2.jpg`, because links already shared use their addresses.
 
 | To change                                               | Edit                                                                                                      |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -24,7 +24,7 @@ A static web app: no server, no build step, no dependencies. Keep it that way, a
 | The visit count: what it sends, and when                | the end of `app/app.js`. An empty `COUNTER` turns it off                                                  |
 | Name                                                    | the first lines of `index.html`, `manifest.webmanifest`, `README.md`                                      |
 | Icon                                                    | `images/icon.png` and `images/icon-android.png` (smaller figure, as Android crops to a circle), 512 x 512 |
-| Picture on shared links                                 | `preview-2.jpg`, 1200 x 630, under a new name, and the `og:image` lines in `index.html`                   |
+| Picture on shared links                                 | `preview-3.jpg`, 1200 x 630, under a new name, and the `og:image` lines in `index.html`                   |
 
 - To add a stretch, copy the entry closest to it in `stretches.js` and change it. The 3D figure is drawn from the pose, so every stretch keeps the same style.
 - The floor stretches come first (Legs, Hips, Back), then the standing ones (Standing, Arms, Neck), so people get up only once. Put a new stretch on its side of that line, next to one in the same position. Its `place` and `near` set how long people get to move into it: 4, 6 or 8 seconds, and 10 to get up from the floor (`MOVE` in `app.js`). It is better to be ready a second early than late.
