@@ -452,6 +452,7 @@ const rest = (i, now) => {
 // ---- The timer ----
 // Get ready, stretch, switch sides, scroll on, and again to the end.
 let sound = true,
+  endingSound = false,
   running = false,
   loaded = -1,
   steps = [],
@@ -460,6 +461,7 @@ let sound = true,
   over = false;
 try {
   sound = localStorage.sound !== "off";
+  endingSound = localStorage.endingSound === "on";
 } catch {}
 const keep = (key, v) => {
   try {
@@ -645,7 +647,7 @@ let newStars = () => {
 const endingOf = (secs) => {
   const name = endingFor(secs / 60),
     stars = newStars(),
-    key = [name, sound && chime, still(), stars].join();
+    key = [name, sound && chime, endingSound, still(), stars].join();
   if (name && (made.key !== key || made.used)) {
     const e = ending(name, {
         box: $("app"),
@@ -653,7 +655,13 @@ const endingOf = (secs) => {
         still: still(),
         dark: home,
         stars,
-        first: sound ? chimeWave(chime, RATE) : null,
+        hasSound: sound,
+        heard: sound && endingSound,
+        onHear: (on) => {
+          endingSound = on;
+          keep("endingSound", on ? "on" : "off");
+        },
+        first: sound && endingSound ? chimeWave(chime, RATE) : null,
       }),
       it = (made = { key, e, name });
     e.prepare().then(() => (it.ready = true));
@@ -670,9 +678,10 @@ const prime = () => {
     )
     .catch(() => {});
 };
-const playFile = async (url) => {
+const playFile = async (url, at = 0) => {
   if (!sound || !url) return null;
   player.src = url;
+  if (at > 0) player.currentTime = at;
   await Promise.race([player.play().catch(() => {}), new Promise((ok) => setTimeout(ok, 500))]);
   return player;
 };
@@ -687,7 +696,7 @@ const celebrate = async () => {
       await fetchEnding();
       it = endingOf(spent);
       if (it) await Promise.all([chimed, it.e.prepare()]);
-    } else if (sound && still()) ring(); // the still one has no sound of its own
+    } else if (sound && (still() || !endingSound)) ring(); // the still or muted ending has no sound of its own
     if (treat !== mine) return;
     if (it) {
       if (seen) paint(loaded, seen[1], false); // he stays as he is while it gets dark
@@ -719,6 +728,7 @@ for (const type of ["touchstart", "touchend", "pointerdown", "mousedown", "click
       // A long swipe on a trackpad, or a key held down, can outlast it.
       const rest = shut === type && (type === "wheel" ? e.timeStamp - held < 250 : e.repeat);
       if (!showing() && !rest) return (shut = "");
+      if (showing() && e.target.closest?.(".ending .hear")) return;
       shut = type;
       held = e.timeStamp;
       e.stopImmediatePropagation();
