@@ -1081,21 +1081,11 @@ deck.focus({ preventScroll: true });
 
 navigator.serviceWorker?.register("sw.js").catch(() => {}); // keeps a copy, so it opens offline
 
-// Counts a visit when the page is opened, on the web or from the home screen, but not when the browser asks not to be tracked.
-// It says which of the two it was and which page led here; GoatCounter works out the browser and the country, and counts someone who comes back within 8 hours once.
-// If it fails, nothing happens and it isn't tried again. It is a POST because sw.js leaves those alone, so it is never saved. Copies at another address send nothing.
+// Counts a visit when the page is opened and which page led here. Home-screen opens are labeled /openstretch-app (a dashboard label, not a real URL).
+// It is a POST because sw.js leaves those alone, so it is never saved. Copies at another address send nothing.
 const COUNTER = "cedrics"; // the GoatCounter site code. Empty: nothing is sent
-if (
-  COUNTER &&
-  location.hostname === "www.cedricscheerlinck.com" &&
-  navigator.doNotTrack !== "1" &&
-  !navigator.globalPrivacyControl
-)
+if (COUNTER && location.hostname === "www.cedricscheerlinck.com")
   fetch(`https://${COUNTER}.goatcounter.com/count?p=/openstretch${added ? "-app" : ""}&r=${encodeURIComponent(document.referrer)}`, {
     method: "POST",
     mode: "no-cors",
-    credentials: "omit",
-    referrerPolicy: "no-referrer",
-    headers: { "Accept-Language": "*" }, // instead of the person's own languages
-    keepalive: true,
   }).catch(() => {});
