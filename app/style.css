@@ -584,7 +584,7 @@ body:has(#menu[open]) #choose {
   display: block;
   font-size: 24px;
 }
-.home #parts {
+#top.home #parts {
   display: none;
 }
 #picks label {
@@ -886,27 +886,25 @@ footer:not([data-kind="start"]) #go {
   #tools {
     margin-left: auto;
   }
-  #part,
+  #part {
+    display: none;
+  }
   #parts {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
     margin-left: 12px;
     border-left: 1px solid var(--line);
-    padding-left: 20px;
-  }
-  #parts {
     padding-left: min(8px, 0.8cqw);
+    margin-right: 12px;
   }
-  /* In a narrow window the section names go first, down to the current one, then that one too. */
-  @container (max-width: 899px) {
-    #parts {
-      display: none;
-    }
-    #part {
-      display: block;
-    }
+  #parts::-webkit-scrollbar {
+    display: none;
   }
-  @container (max-width: 519px) {
-    #part {
-      display: none;
-    }
+  #parts button {
+    flex: none;
   }
 }
