@@ -656,7 +656,7 @@ const endingOf = (secs) => {
         dark: home,
         stars,
         hasSound: sound,
-        heard: endingSound,
+        heard: sound && endingSound,
         onHear: (on) => {
           endingSound = on;
           keep("endingSound", on ? "on" : "off");
@@ -678,9 +678,10 @@ const prime = () => {
     )
     .catch(() => {});
 };
-const playFile = async (url) => {
+const playFile = async (url, at = 0) => {
   if (!sound || !url) return null;
   player.src = url;
+  if (at > 0) player.currentTime = at;
   await Promise.race([player.play().catch(() => {}), new Promise((ok) => setTimeout(ok, 500))]);
   return player;
 };
