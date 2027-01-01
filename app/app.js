@@ -120,7 +120,7 @@ const show = (i) => {
   cur = i;
   clock = 0;
   near();
-  $("part").textContent = S[i].part || "OpenStretch";
+  $("part").textContent = S[i].part || "";
   $("top").classList.toggle("home", !i);
   $("sub").ariaLive = i ? "off" : "polite"; // there it says what the picks add up to
   if (S[i].part !== previousPart) {
@@ -215,7 +215,7 @@ $("app").onclick = (e) => {
   }
   if (!e.target.closest("button,a,#picks") && !String(getSelection())) press();
   // After a mouse click the keys go back to the page; with the keyboard, focus stays on the button.
-  if (e.detail && e.target.closest("#parts,#first,#name,#reset")) deck.focus({ preventScroll: true });
+  if (e.detail && e.target.closest("#parts,#name,#reset")) deck.focus({ preventScroll: true });
 };
 // Sideways, by swipe or trackpad, the page moves with the finger and the first stretch of the next or previous section comes in beside it.
 // drag: which way (d), that stretch (j, or -1 past the ends), its picture (el), and whether it has been let go.
@@ -780,7 +780,7 @@ const reset = () => {
   draw();
 };
 $("reset").onclick = reset;
-$("first").onclick = $("name").onclick = home;
+$("name").onclick = home;
 $("picks").onchange = ({ target: x }) => {
   if (x.name === "time") picks.minutes = +x.value;
   else if (x.name === "place") picks.place = x.value;
