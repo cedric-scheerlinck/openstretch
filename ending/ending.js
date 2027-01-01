@@ -302,7 +302,7 @@ const ending = (name, { box, play = () => null, still = false, first, stars, dar
         skipped = true;
         a.play().catch(() => {});
       };
-      const audio = musicOn ? await play(sound) : null;
+      layer.audio = musicOn ? await play(sound) : null;
       const tick = (now) => {
         const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
         last = now;
@@ -340,7 +340,6 @@ const ending = (name, { box, play = () => null, still = false, first, stars, dar
         frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
-      layer.audio = audio;
       return end;
     },
     stop() {
