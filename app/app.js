@@ -681,7 +681,16 @@ const prime = () => {
 const playFile = async (url, at = 0) => {
   if (!sound || !url) return null;
   player.src = url;
-  if (at > 0) player.currentTime = at;
+  if (at > 0 && player.readyState < 1)
+    await Promise.race([
+      new Promise((ok) => player.addEventListener("loadedmetadata", ok, { once: true })),
+      new Promise((ok) => setTimeout(ok, 500)),
+    ]);
+  if (at > 0) {
+    try {
+      player.currentTime = at;
+    } catch {}
+  }
   await Promise.race([player.play().catch(() => {}), new Promise((ok) => setTimeout(ok, 500))]);
   return player;
 };
