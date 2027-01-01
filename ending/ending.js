@@ -297,7 +297,11 @@ const ending = (name, { box, play = () => null, still = false, first, stars, dar
         }
         const a = layer.audio || (sound ? (layer.audio = await play(sound, t)) : null);
         if (!a || !musicOn || over) return;
-        if (Math.abs(a.currentTime - t) > 0.25) a.currentTime = t;
+        if (Math.abs(a.currentTime - t) > 0.25) {
+          try {
+            a.currentTime = t;
+          } catch {}
+        }
         heard = 0;
         skipped = true;
         a.play().catch(() => {});
