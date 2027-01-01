@@ -110,15 +110,23 @@ const build = (id) => {
 };
 let cur = -1,
   clock = 0;
+const revealSection = () => {
+  $("parts").querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+};
+new ResizeObserver(revealSection).observe($("parts"));
 const show = (i) => {
   if (i === cur) return;
+  const previousPart = S[cur]?.part;
   cur = i;
   clock = 0;
   near();
   $("part").textContent = S[i].part || "OpenStretch";
   $("top").classList.toggle("home", !i);
   $("sub").ariaLive = i ? "off" : "polite"; // there it says what the picks add up to
-  for (const b of $("parts").children) b.setAttribute("aria-current", b.textContent === S[i].part);
+  if (S[i].part !== previousPart) {
+    for (const b of $("parts").children) b.setAttribute("aria-current", b.textContent === S[i].part);
+    revealSection();
+  }
 };
 const measure = () => deck.getBoundingClientRect().height; // one slide
 let settle,
@@ -255,7 +263,7 @@ $("app").addEventListener(
   "touchstart",
   (e) => {
     const t = e.touches[0];
-    if (e.touches.length === 1 && !drag && !between() && !e.target.closest(".pop"))
+    if (e.touches.length === 1 && !drag && !between() && !e.target.closest(".pop, #parts"))
       from = { x: t.clientX, y: t.clientY, dx: 0, v: 0 };
   },
   { passive: true },
@@ -301,7 +309,7 @@ $("app").addEventListener(
       x = e.deltaX * unit,
       a = Math.abs(x);
     if (Math.abs(e.deltaY * unit) > 8) own = false;
-    if (a <= Math.abs(e.deltaY) || e.ctrlKey || e.target.closest(".pop")) return;
+    if (a <= Math.abs(e.deltaY) || e.ctrlKey || e.target.closest(".pop, #parts")) return;
     e.preventDefault();
     clearTimeout(quiet);
     quiet = setTimeout(() => {
