@@ -862,11 +862,14 @@ footer:not([data-kind="start"]) #go {
     padding: 4px 16px;
   }
 }
-/* On a computer: the name stays at the left and leads home, and the start card links to the code. */
+/* On a computer the start card links to the code. */
 @media not (pointer: coarse) {
   #get[hidden] + #code {
     display: block;
   }
+}
+/* Wide screens use the name as the home button, including on touchscreens. */
+@container (min-width: 760px) {
   #tools #first,
   .home #part {
     display: none;
@@ -895,18 +898,13 @@ footer:not([data-kind="start"]) #go {
   #parts {
     padding-left: min(8px, 0.8cqw);
   }
-  /* In a narrow window the section names go first, down to the current one, then that one too. */
+  /* Between 760 and 900px there's room for just the current section. */
   @container (max-width: 899px) {
     #parts {
       display: none;
     }
     #part {
       display: block;
-    }
-  }
-  @container (max-width: 519px) {
-    #part {
-      display: none;
     }
   }
 }
