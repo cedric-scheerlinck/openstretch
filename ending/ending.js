@@ -42,7 +42,7 @@ const ending = (name, { box, play = () => null, still = false, first, stars, dar
     between = (a, z, t) => ease((t - a) / (z - a)),
     layer = document.createElement("div");
   layer.className = "ending";
-  layer.innerHTML = `<canvas class="sky"></canvas><canvas class="stars"></canvas><canvas class="him"></canvas><i class="glow"></i><p class="say" aria-live="polite"></p><button class="hear" type="button" aria-label="Ending music" aria-pressed="${hearOn}" ${still || !hasSound ? "hidden" : ""}><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>`;
+  layer.innerHTML = `<canvas class="sky"></canvas><canvas class="stars"></canvas><canvas class="him"></canvas><i class="glow"></i><p class="say" aria-live="polite"></p><button class="hear" type="button" aria-label="Ending music" aria-pressed="${hearOn}" ${still || !hasSound ? "hidden" : ""}><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span class="lbl">${hearOn ? "Sound on" : "Sound off"}</span></button>`;
   const [backdrop, above, him, halo, say, hearBtn] = layer.children;
   if (stars) {
     E.secs += starTime(stars);
@@ -289,6 +289,7 @@ const ending = (name, { box, play = () => null, still = false, first, stars, dar
       hearBtn.onclick = async () => {
         musicOn = !musicOn;
         hearBtn.setAttribute("aria-pressed", musicOn);
+        hearBtn.querySelector(".lbl").textContent = musicOn ? "Sound on" : "Sound off";
         onHear(musicOn);
         if (!musicOn) {
           layer.audio?.pause();
