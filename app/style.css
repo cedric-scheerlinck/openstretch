@@ -862,15 +862,17 @@ footer:not([data-kind="start"]) #go {
     padding: 4px 16px;
   }
 }
-/* On a computer: the name stays at the left and leads home, and the start card links to the code. */
+/* A mouse can open the code link too. */
 @media not (pointer: coarse) {
   #get[hidden] + #code {
     display: block;
   }
-  #tools #first,
-  .home #part {
-    display: none;
+  #tools {
+    margin-left: auto;
   }
+}
+/* Only switch to the full header when the name, every section and the controls fit. */
+@container (min-width:800px) {
   #name {
     display: block;
     margin-left: -8px;
@@ -883,8 +885,9 @@ footer:not([data-kind="start"]) #go {
   #top button#name:hover {
     color: var(--mat);
   }
-  #tools {
-    margin-left: auto;
+  #tools #first,
+  #top.home #part {
+    display: none;
   }
   #part {
     display: none;
